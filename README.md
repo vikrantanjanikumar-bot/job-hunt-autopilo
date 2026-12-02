@@ -74,12 +74,46 @@ Forms are the expensive stage. These rules came from runs that were cut off by a
 - **Fresh bot, never resumed:** resuming a cut-off bot replays its whole history. Save each page as it is verified so a break loses one page at most.
 - **Per-portal notes:** a bot reads only its portal's section of the portal notes.
 - **Log and budgets:** record every bot run in `tools/bot_usage.csv` and compare with the budgets in `pipeline/STAGES.md`.
-- **Cheaper model for mechanical bots:** the hunter and the mail monitor run on a smaller model; scoring, letters and review stay on the strongest.
+- **Cheaper model for most bots:** hunting, mail, scoring, résumé tailoring, cover letters, review and outcome analysis run on a smaller model (`model: sonnet` in each agent file). Only the two browser bots (form filler, profile refresher) keep the strongest model, because a wrong click can send a bad application.
+- **Check guest or account first:** one click shows whether a portal allows a guest application. Start a form bot only when the form is reachable; a bot that only finds a "Create Account" page still costs a full run.
+- **Small follow-ups in the main session:** answering one or two leftover questions is cheaper done directly than by resuming a large bot, which re-reads its whole history.
+- **Simple forms by hand:** one-page boards (Naukri apply, LinkedIn Easy Apply, Indeed) are filled by the main session; bots are for multi-page portals.
+- **Every new answer saved:** each answer the candidate gives (years in a domain, travel, night shift, tool level) goes into `tools/form_facts.json` at once, so the next form does not stop on it.
+
+## Finding more than the job boards show
+
+- **Alert emails:** the mail bot sweeps job-alert emails (LinkedIn, Naukri, Indeed, Glassdoor
+  and employer alerts) from subject lines, opening only a few digest mails.
+- **Company watch list:** keep a list of target employers (similar companies to the ones you
+  already like) in `discovery/company_watchlist.md`. Many careers sites cannot be read by
+  search tools; the employer's page on a job board (for example `naukri.com/<company>-jobs`)
+  usually can, and shows posting age.
+- **Location hubs:** big project hubs near you (new plants, industrial cities) are worth a
+  weekly location search of their own.
+- **30-day rule:** skip postings whose original date is over 30 days, even when a board shows
+  them as "reposted"; read the date on the employer's own page.
+
+## Scheduled upkeep
+
+Two scheduled tasks keep the profiles fresh (Claude Code desktop: Scheduled tasks; they run
+while the app is open, in the candidate's own browser):
+
+| Task | When | What |
+|---|---|---|
+| Résumé refresh on the main job board | twice a week, morning | re-upload the default résumé so the profile ranks as recently updated |
+| Full profile refresh | weekly | `profile-refresher` updates headline, summary, skills and résumé on each board from approved text |
+
+Both stop on any sign-in, code or captcha and report it. They need the candidate's signed-in
+browser, so they run locally, not in the cloud.
 
 ## Rules built into it
 
 - **Truthful always.** No certificate, tool, degree or years of experience you do not hold.
-  A question the facts file cannot answer is asked once, then recorded.
+  A question the facts file cannot answer is asked once, then recorded. Tool levels are
+  stated as they are (for example "basic, currently learning" with 0 project years).
+- **Salary rules in your facts file:** a number-only expected-salary box gets a figure from
+  your own rule (for example a market band with a cap you set); text boxes get "Negotiable";
+  jobs abroad get "Negotiable" only.
 - **Tailoring never invents.** `tailor_resume.py` only reorders skills and bullets you approved,
   and lists the job's keywords your résumé lacks so you can decide what is true.
 - **You keep the keys.** The bots never type passwords or one-time codes and never create
