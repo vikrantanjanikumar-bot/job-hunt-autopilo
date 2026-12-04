@@ -5,6 +5,12 @@ tells you what is missing. Install what is missing, then say "done" and it check
 
 ## 1. Agent app and browser extension
 
+### Codex
+
+Open the repository in Codex. It follows `AGENTS.md`; read `CODEX.md` for the Codex-specific
+Python command and fallbacks. Claude Code continues to use `CLAUDE.md` and `.claude/` exactly as
+before.
+
 - **Claude Code** desktop app (or the CLI). Check: open this folder in it and ask "what is in
   this folder?".
 - **Claude in Chrome** extension, signed in with the same account as Claude Code.
@@ -25,6 +31,12 @@ python -m venv <folder-outside-sync>/venv
 
 (On macOS or Linux the path is `venv/bin/pip`.)
 Check: `<venv>/python -I tools/discover.py --help` prints usage and no import error.
+
+If you are using the checked-out Windows repository and its local environment, run:
+
+```
+.\.venv\Scripts\python.exe -I tools\discover.py --help
+```
 
 ## 3. Connectors (MCP)
 

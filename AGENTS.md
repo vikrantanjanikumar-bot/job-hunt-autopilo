@@ -9,7 +9,8 @@ tool follows the same files in `pipeline/`.
 ## What you are doing
 
 You run a job search for the candidate described in `CLAUDE.md` (copy `CLAUDE.template.md`
-if it does not exist yet and ask the candidate to fill it in). The procedure, stage by stage
+if it does not exist yet, ask the candidate to fill it in, and stop until that is done). The
+Codex-specific setup notes are in `CODEX.md`. The procedure, stage by stage
 with the gate each stage must pass, is in `pipeline/STAGES.md`. Read it
 before doing anything.
 

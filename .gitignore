@@ -8,4 +8,5 @@ tools/discover_config.json
 tools/tracker_index.csv
 *.pdf
 __pycache__/
+.venv/
 .claude/settings.local.json

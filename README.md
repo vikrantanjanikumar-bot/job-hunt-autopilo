@@ -33,7 +33,7 @@ The full rules are in [`pipeline/STAGES.md`](pipeline/STAGES.md).
 | Tool | What it reads | Status |
 |---|---|---|
 | Claude Code | `CLAUDE.md`, `.claude/skills/`, `.claude/agents/` | **supported** - built and used on a real search |
-| OpenAI Codex | `AGENTS.md` | **experimental** - written, not yet run by the authors |
+| OpenAI Codex | `AGENTS.md`, `CODEX.md` | supported entry point; Codex notes are additive and do not change `.claude/` |
 | Google Antigravity | `AGENTS.md`, `.agent/rules/`, `.agent/workflows/job-pipeline.md` (run with `/job-pipeline`) | **experimental** - written, not yet run by the authors |
 
 All three follow the same tool-neutral files: `pipeline/STAGES.md` (the stages and gates)
@@ -75,7 +75,7 @@ first queue.
 
 ## Set up (stage 0)
 
-1. Copy `CLAUDE.template.md` to `CLAUDE.md` and fill in your facts and rules.
+1. For Codex, read `CODEX.md` first. Copy `CLAUDE.template.md` to `CLAUDE.md` and fill in your facts and rules; this shared facts file keeps the pipeline scripts compatible with Claude Code.
 2. Copy `tools/resume_content.example.json` to `tools/resume_content.json` and write your
    résumé there: up to three variants (headline, profile, skills) over one shared history.
    Build them: `python -I tools/resume.py tools/resume_content.json uploads _<date>` — each
@@ -159,6 +159,7 @@ pipeline/DAILY_RUN.md                  the daily run procedure
 pipeline/INTERVIEW_PREP.md             one-file interview pack
 pipeline/FOLLOW_UP.md                  outcomes, follow-up drafts, learning
 AGENTS.md                              entry point for Codex, Antigravity and other agents
+CODEX.md                               Codex-only setup, environment and fallback notes
 .agent/                                Antigravity rules and workflow
 .claude/skills/                        job-pipeline, daily-job-run, interview-prep, follow-up-and-outcomes (thin wrappers)
 .claude/agents/                        the 9 bots (thin wrappers)
