@@ -83,8 +83,8 @@ first queue.
 3. Copy `tools/form_facts.example.json` to `tools/form_facts.json` and fill it in: the machine copy of your form facts. It feeds the per-job answer sheet and the review check. When you give a new answer, record it here and in `CLAUDE.md`.
 4. Copy `tools/discover_config.example.json` to `tools/discover_config.json` and set your
    search terms, locations and the words that raise or lower a posting's reading order.
-5. Create a tracker sheet with the columns listed in `CLAUDE.template.md`, and an empty
-   `tools/tracker_index.csv` (one line per job: `J001|Employer|Role`).
+5. Create a tracker sheet with the columns listed in `CLAUDE.template.md`, and initialize
+   `tools/tracker_index.csv` with the header `job|employer|role`. Add one row per job beneath it.
 6. Open the folder in your agent tool and say: **run the pipeline** (Antigravity: `/job-pipeline`).
 
 ## Keeping token use down

@@ -13,7 +13,8 @@ What it does: runs the searches in tools\\discover_config.json through JobSpy, d
 titles that are clearly not project/programme/planning roles, gives each posting a
 rough 0-100 pre-score (title, location, employer, domain words, freshness), removes
 postings that look like rows already in the tracker (tools\\tracker_index.csv) and
-writes discovery\\shortlist_<date>.md and .csv.
+writes discovery\\shortlist_<date>.md and .csv. Same-day reruns get a numeric suffix so
+earlier results are preserved.
 
 The pre-score only orders the reading list. "Fit above 50" is still decided by
 reading the job description. Sites' terms may restrict automated searching, so the
@@ -59,6 +60,18 @@ def clean(value):
 
 def hits(words, padded):
     return [w for w in words if w in padded]
+
+
+def next_output_stamp(out, today):
+    """Keep same-day reruns from replacing an earlier shortlist."""
+    base = today.isoformat()
+    candidate = base
+    suffix = 2
+    while any((out / f"{name}_{candidate}.{ext}").exists()
+              for name, ext in (("shortlist", "md"), ("shortlist", "csv"), ("descriptions", "json"))):
+        candidate = f"{base}_{suffix}"
+        suffix += 1
+    return candidate
 
 
 class JobSpyErrorCapture(logging.Handler):
@@ -187,7 +200,13 @@ def main():
     import pandas as pd
     from jobspy import scrape_jobs
 
-    cfg = json.loads((TOOLS / "discover_config.json").read_text(encoding="utf-8"))
+    config_path = TOOLS / "discover_config.json"
+    if not config_path.exists():
+        ap.error("missing tools/discover_config.json; copy tools/discover_config.example.json and set your searches")
+    try:
+        cfg = json.loads(config_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        ap.error(f"invalid {config_path}: {exc}")
     hours = args.hours or cfg["hours_old"]
     sites = {s.strip().lower() for s in args.sites.split(",") if s.strip()}
     pool = cfg["searches"] + (cfg.get("international_searches", []) if args.international else [])
@@ -283,8 +302,8 @@ def main():
     kept.sort(key=lambda j: (-j["score"], j["company"].lower()))
     seen_path.write_text(json.dumps(seen, indent=0), encoding="utf-8")
 
-    stamp = today.isoformat()
-    with (OUT / f"shortlist_{stamp}.csv").open("w", newline="", encoding="utf-8-sig") as fh:
+    output_stamp = next_output_stamp(OUT, today)
+    with (OUT / f"shortlist_{output_stamp}.csv").open("w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
         w.writerow(["score", "title", "company", "location", "posted", "site", "why", "url", "found by search"])
         for j in kept:
@@ -292,7 +311,7 @@ def main():
                         j["site"], j["why"], j["url"], j["search"]])
 
     # Descriptions (Naukri and Indeed supply them; LinkedIn does not) for the fit-ranking read.
-    (OUT / f"descriptions_{stamp}.json").write_text(json.dumps(
+    (OUT / f"descriptions_{output_stamp}.json").write_text(json.dumps(
         [dict(score=j["score"], title=j["title"], company=j["company"], location=j["location"],
               site=j["site"], url=j["url"], posted=str(j["posted"] or ""), description=j["description"])
          for j in kept], ensure_ascii=False, indent=1), encoding="utf-8")
@@ -310,7 +329,7 @@ def main():
         lines.append(f"| {j['score']} | [{role}]({j['url']}) | {j['company'].replace('|', '/') or '-'} | "
                      f"{j['location'].replace('|', '/') or '-'} | {j['posted'] or '-'} | {j['site']} | {j['why']} |")
     if len(kept) > len(top):
-        lines += ["", f"{len(kept) - len(top)} more, lower-scored, are in shortlist_{stamp}.csv."]
+        lines += ["", f"{len(kept) - len(top)} more, lower-scored, are in shortlist_{output_stamp}.csv."]
     if dupes:
         lines += ["", "## Probably already in the tracker (check the Job ID row before skipping)", ""]
         lines += [f"- {j['tracker']}: {j['title']} - {j['company']} ({j['site']})" for j in dupes[:30]]
@@ -318,13 +337,13 @@ def main():
         lines += ["", "## Dropped by title", ""] + [f"- {k}: {v}" for k, v in sorted(dropped.items())]
     if failures:
         lines += ["", "## Searches that failed", ""] + [f"- {f}" for f in failures]
-    (OUT / f"shortlist_{stamp}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (OUT / f"shortlist_{output_stamp}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     say(f"\n{len(found)} found, {len(kept)} new and relevant, {len(dupes)} in tracker, "
         f"{seen_before} seen before, {len(failures)} failed searches")
     for j in top[:15]:
         say(f"  {j['score']:3} | {j['title'][:55]} | {j['company'][:28]} | {j['location'][:28]} | {j['site']}")
-    say(f"Shortlist: {OUT / ('shortlist_' + stamp + '.md')}")
+    say(f"Shortlist: {OUT / ('shortlist_' + output_stamp + '.md')}")
 
 
 if __name__ == "__main__":

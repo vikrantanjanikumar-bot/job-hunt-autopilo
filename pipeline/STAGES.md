@@ -8,7 +8,7 @@ gate that must pass before the next stage. The candidate's facts and standing ru
 | # | Stage | Bot | Output | Gate to pass |
 |---|---|---|---|---|
 | 0 | Set up (once) | main session | `CLAUDE.md` facts, resume content file, tracker sheet, search config | candidate has approved the resume wording |
-| 1 | Hunt | `job-hunter` | `discovery/shortlist_<date>.csv`, `descriptions_<date>.json` | postings are new (not in `tools/tracker_index.csv`) |
+| 1 | Hunt | `job-hunter` | `discovery/shortlist_<date>[_N].csv`, `descriptions_<date>[_N].json` | postings are new (not in `tools/tracker_index.csv`); same-day reruns use `_2`, `_3`, etc. and preserve earlier output |
 | 2 | Categorise | `job-hunter` | category per posting: role family, region, seniority, portal type | IT, sales, site-construction and junior titles dropped |
 | 3 | Log | main session | one tracker row per kept posting, stage `Discovery - to read` | row checked by Job ID before any later edit |
 | 4 | Verify and match score | `fit-scorer` | posting checked on the employer's own site (still open, real employer, not a duplicate of a tracker row, no fee or 'pay to apply'); fit 0-100, blockers, resume variant, JD saved to `discovery/jd/<JobID>_<Employer>.txt` | open and genuine; fit above 50 and no honest blocker; else stage `Skipped` with the reason |
@@ -52,6 +52,7 @@ Whole pipeline: stages 1-4 in parallel bots (no browser), then stages 5-8 one jo
 in fit order (deadlines first), then stage 9. Stage 11 and stage 12 run once a week;
 stage 12 needs the browser, so not while a form is being filled. A single stage can be run alone by naming it.
 After a run: append to `RUN_STATE.md`, add new rows to `tools/tracker_index.csv`, commit.
+The tracker index has a header row `job|employer|role`, followed by one row per job.
 
 ## Token and session rules for stages 6-8 (15 Nov 2026)
 
