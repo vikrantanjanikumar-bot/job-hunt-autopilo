@@ -17,8 +17,10 @@ writes discovery\\shortlist_<date>.md and .csv. Same-day reruns get a numeric su
 earlier results are preserved.
 
 The pre-score only orders the reading list. "Fit above 50" is still decided by
-reading the job description. Sites' terms may restrict automated searching, so the
-search list is kept small and paced; do not raise the volume.
+reading the job description. Run this only for sources and access methods whose current
+terms permit automated collection. If permission is unclear or access is blocked, do not
+run or retry that source; use saved alerts or manual review instead. Never use a proxy to
+bypass a block or rate limit.
 """
 import argparse
 import csv

@@ -56,26 +56,30 @@ What the common application systems do, learned the slow way. Add your own.
 
 ## Naukri and similar boards
 
-- "Apply" uses the saved profile and résumé; keep the profile current (re-upload the default
-  résumé twice a week so the profile shows as recently updated).
+- "Apply" may use the saved profile and résumé. Review the profile yourself and update it only
+  when information is outdated; do not re-upload just to create activity.
 - "Apply on company site" only records a click; the real application is on the employer's page.
-- Company pages (`naukri.com/<company>-jobs`) list an employer's openings with posting age,
-  and are easier to read than many careers sites.
+- Company pages (`naukri.com/<company>-jobs`) can be a manual lead source. The current India
+  terms were not verified in the latest research, so do not assume automated collection is
+  allowed there.
 - Profile key skills have a total character limit; when full, the add box silently ignores input.
 
 ## LinkedIn
 
-- The Easy Apply dialog uploads only through the system file picker, which an agent cannot
-  use. Upload résumés instead on https://www.linkedin.com/jobs/application-settings/ : that
-  page has a normal file input. Saved résumés then appear in every Easy Apply.
-- Easy Apply may pre-fill answers from earlier applications; read each field before typing.
-- Number-only answer boxes reject text such as "Negotiable".
-- Job cards in the feed are loaded only while on screen; use Jobs search, not the feed.
-- "Apply on company website" opens the employer's page in a new tab; use that for tailored documents.
+- LinkedIn's current help center prohibits unauthorized crawlers and automation. Use saved
+  alerts and candidate-controlled browsing; the candidate reviews and submits applications.
+  Do not run `tools/linkedin_jd.py`, drive Easy Apply, or automate profile changes unless
+  LinkedIn has authorized that exact access.
+- For a manually completed application, Easy Apply may pre-fill answers from earlier
+  applications; the candidate should read each field before submitting. Number-only answer
+  boxes reject text such as "Negotiable".
+- "Apply on company website" may open an employer's page in a new tab; handle that employer
+  site according to its own terms and keep the candidate in control of submission.
 
 ## Profile edits (stage 12)
 
-- Boards rank and filter by recent activity; one true edit a week is enough.
+- Make candidate-approved corrections when information is outdated. Do not make activity-only
+  edits or assume recent edits improve search ranking.
 - Skill boxes usually accept only entries picked from their suggestion list (type, wait, click
   the suggestion; Enter does nothing) and may cap the total characters.
 - Professional networks: add skills one at a time; a duplicate shows a small notice, not an error.

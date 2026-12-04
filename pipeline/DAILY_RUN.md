@@ -30,19 +30,31 @@ only and stop before any form.
 - A reply from a person is a response: update the tracker row, tell the candidate first,
   and build an interview pack (`pipeline/INTERVIEW_PREP.md`) if it is an interview.
 - Job-alert postings join the reading list for step 4.
+- For a recruiter screen or interview, prepare the interview pack and record the next date and
+  deadline. Draft replies only; the candidate sends them.
+- Once a week, follow `pipeline/NETWORKING.md`: identify a small set of role-relevant
+  contacts, prepare sourced drafts and next steps, and leave all sending to the candidate.
 
 ## 3. Discovery
+
+Read `docs/PIPELINE_IMPROVEMENTS.md` and inspect `tools/discover_config.json` first. Run
+automated discovery only against sources and methods whose current terms permit it. LinkedIn
+and Indeed alerts may be read from Gmail; do not scrape or automate their sites without exact
+platform authorization. If no configured source is authorized, use saved alert emails,
+documented public employer feeds and manual review. Never use a proxy or retry to get around
+a block, CAPTCHA, login or rate limit.
 
 ```
 python -I tools/discover.py
 ```
 
-- Writes a dated shortlist (markdown and CSV): the configured boards, last 72 hours, with
+- When authorized sources are configured, writes a dated shortlist (markdown and CSV): those
+  sources, last 72 hours, with
   postings already in the tracker or in earlier shortlists removed.
-- Keep volume low and do not retry blocked sites in a loop; site terms may restrict
-  automated searching. Search terms and score words live in `tools/discover_config.json`.
-- Boards the script cannot search can be read page by page with a reader tool and scored
-  with `--extra`.
+- Search terms and score words live in `tools/discover_config.json`. A page reader is not an
+  exemption from a site's access rules; use it only where the method is permitted.
+- Employer-feed discovery should use documented public read endpoints (currently Greenhouse,
+  Lever and Ashby where the employer exposes a board). Discovery does not submit applications.
 - The tracker match is loose for group names: check the Job ID row before skipping a line.
 - After adding tracker rows, append them to `tools/tracker_index.csv` (`job|employer|role`).
 
@@ -55,6 +67,9 @@ python -I tools/discover.py
 ## 5. Apply (unless paused)
 
 - Read the portal's section of `docs/PORTAL_NOTES.md` first.
+- Use candidate-controlled application flows. Do not automate LinkedIn or Indeed actions,
+  including Easy Apply, absent exact platform authorization. Prepare answers and documents for
+  the candidate to review and submit where automation is not permitted.
 - Fresh browser tabs. Upload the chosen résumé variant first and replace any old résumé on
   the portal profile. One-page cover letter wherever there is a slot.
 - Park any tab that needs a login, code, captcha, consent or signature, tell the candidate,
@@ -75,3 +90,6 @@ python -I tools/discover.py
 
 Lead with responses from people, then the submitted count, then what needs them (logins,
 codes, drafts to send, decisions), one line each with the row and any deadline.
+For the weekly review, include the funnel counts and cohort dates from
+`pipeline/TRACKER_FIELDS.md` so application, reply, recruiter-screen and interview outcomes
+remain distinct.

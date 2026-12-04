@@ -3,7 +3,7 @@
 The agent walks you through this list on the first run. For each item it runs the check and
 tells you what is missing. Install what is missing, then say "done" and it checks again.
 
-## 1. Agent app and browser extension
+## 1. Agent app and browser access
 
 ### Codex
 
@@ -13,10 +13,12 @@ before.
 
 - **Claude Code** desktop app (or the CLI). Check: open this folder in it and ask "what is in
   this folder?".
-- **Claude in Chrome** extension, signed in with the same account as Claude Code.
-  Check: ask the agent to list your browser tabs. It should answer without an error.
-  - Keep the extension's tab group open while bots work.
-  - It can sign out after Chrome restarts. Open the extension and sign in again.
+- **Claude in Chrome** is Claude-specific. If using it, sign in with the same account as
+  Claude Code and check that the agent can list tabs. Keep the relevant tab group open during
+  authorized browser work; the extension may need signing in again after a browser restart.
+- **Codex Desktop** can use its available computer-use/browser tools when enabled. Check that
+  the agent can see the intended app or tab. If it cannot, use a manual checklist and enter or
+  submit the form yourself. Do not install Claude's browser extension for Codex.
 
 ## 2. Python
 
@@ -31,6 +33,8 @@ python -m venv <folder-outside-sync>/venv
 
 (On macOS or Linux the path is `venv/bin/pip`.)
 Check: `<venv>/python -I tools/discover.py --help` prints usage and no import error.
+JobSpy is an optional, experimental source adapter. Install it only when the sources and access
+methods you plan to use permit automated access; otherwise use saved alerts and manual search.
 
 If you are using the checked-out Windows repository and its local environment, run:
 
@@ -49,10 +53,18 @@ skip one, the manual fallback applies.
 | Gmail | alerts, replies, follow-up drafts (stage 9) | optional | you paste replies into the chat. Drafts only; the agent never sends. |
 | Google Sheets | the tracker (stages 3, 8) | optional | the agent keeps `tracker.csv` in this folder. |
 | Google Drive | run reports and backups | optional | reports stay in this folder. |
-| Indeed connector | searching Indeed without a browser (stage 1) | optional | `tools/discover.py` or the browser. |
+| Indeed integration | searching without a browser, only when Indeed expressly permits that integration for your account and use (stage 1) | optional | saved alerts and manual search. |
 
 Check each one: ask the agent for one small read, such as "read the first row of my tracker"
 or "list my last three emails".
+
+## 3a. Job source permissions and safer discovery
+
+Read [`PIPELINE_IMPROVEMENTS.md`](PIPELINE_IMPROVEMENTS.md) before running discovery. A working scraper or browser bot does not mean that a site permits automated access. LinkedIn and Indeed restrict unauthorized automation; use their saved job alerts and normal candidate-facing workflows unless the platform has authorized the exact integration. Current Naukri India terms were not independently available during the latest source review, so do not assume JobSpy access is permitted there.
+
+For a target-company list, prefer documented published-job feeds where available (Greenhouse, Lever and Ashby), or read the employer careers page. Use a feed to discover and verify the canonical posting; send the candidate to the employer's application form. Do not use employer-only API keys or submission endpoints to apply. Do not use proxies, retries, browser extensions or other tools to get around a block, login, CAPTCHA or rate limit. If access is denied or source terms are unclear, switch to saved alerts or manual review.
+
+Keep connector keys outside Git. Never send a résumé or candidate facts to a third-party API unless the candidate has approved that service and its data handling.
 
 ## 3b. Skills and plugins
 
@@ -64,6 +76,10 @@ or "list my last three emails".
 | `daily-job-run` | the daily run (`pipeline/DAILY_RUN.md`) |
 | `interview-prep` | one-file interview pack (`pipeline/INTERVIEW_PREP.md`) |
 | `follow-up-and-outcomes` | outcomes, follow-up drafts, what works (`pipeline/FOLLOW_UP.md`) |
+
+The conversion workflow also includes `pipeline/NETWORKING.md` (weekly, candidate-sent referral
+and recruiter outreach) and `pipeline/TRACKER_FIELDS.md` (channel and funnel measures). Keep
+contacts and live tracker data in private files.
 
 Reference docs: `docs/FIT_SCORING.md` (how the match score is built) and `docs/PORTAL_NOTES.md`
 (what each kind of portal does).
@@ -109,8 +125,8 @@ You sign in yourself, in Chrome. The agent never types your password or a one-ti
 
 - LinkedIn, Naukri, Indeed, Glassdoor, and the regional boards for your countries
   (for example NaukriGulf, Bayt, Seek, StepStone). Use only the ones you need.
-- Upload your résumé once on each. For LinkedIn Easy Apply, set the default résumé at
-  https://www.linkedin.com/jobs/application-settings/
+- Set up saved alerts where useful. Upload or update your résumé yourself. LinkedIn Easy Apply
+  submission is candidate-controlled unless LinkedIn expressly authorizes the exact automation.
 - Check: open each site in Chrome and confirm you are signed in.
 
 ## 5. Permission settings
@@ -140,30 +156,17 @@ In the desktop app, open **Scheduled** and add tasks. Scheduled tasks:
 - may ask for tool approvals on the first run. Press **Run now** once and approve, so later
   runs go through.
 
-**Task 1: résumé refresh on the main board.** Twice a week, 08:30 (for example Monday and
-Thursday).
+**Task 1 (optional): daily read-only run.** Every day at a time you choose.
 
 ```
-Open a new tab in Chrome. On <main job board>, re-upload my default résumé from uploads/
-so my profile shows as recently updated. Do not change any text. Stop and tell me if there
-is a sign-in, a code, or a captcha. Report what you did in two lines.
+Follow the job-pipeline skill. Check alert emails, permitted documented employer feeds,
+score and deduplicate new postings, and check mail for replies. Do not automate restricted
+job-board access or fill forms. Write the queue to RUN_STATE.md and stop.
 ```
 
-**Task 2: full profile refresh.** Weekly, Sunday 19:00.
-
-```
-Run the profile-refresher bot. For each job board I use, update headline, summary, key
-skills and résumé from the approved text in PROFILE_TEXT.md. Stop on any sign-in, code,
-or captcha and report it. Report what changed, per board.
-```
-
-**Task 3 (optional): daily run.** Every day at a time you choose.
-
-```
-Follow CLAUDE.md and the job-pipeline skill. Run stages 1-4 and 9 only: find new postings,
-score them, log them, check mail for replies. Do not fill forms. Write the queue to
-RUN_STATE.md and stop.
-```
+Profile and résumé changes are candidate-controlled and should be made only when information
+is outdated and the site's current rules permit that access method. Do not schedule activity-only
+edits or repeated résumé uploads.
 
 ## 7. Usage and limits
 

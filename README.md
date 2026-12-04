@@ -13,20 +13,25 @@ own facts in two files.
 | # | Stage | Bot | What you get |
 |---|---|---|---|
 | 0 | Set up (once) | you + Claude | your facts file, résumé content, tracker sheet, search words |
-| 1 | Hunt | `job-hunter` | new postings from Naukri, Indeed, Glassdoor and LinkedIn |
+| 1 | Hunt | `job-hunter` | new postings from permitted sources, saved alerts and employer feeds |
 | 2 | Categorise | `job-hunter` | role family, region, seniority; noise dropped |
 | 3 | Log | main session | one row per posting in your tracker sheet |
 | 4 | Verify and match score | `fit-scorer` | posting confirmed open and genuine; fit out of 100 with honest blockers |
 | 5 | Documents | `resume-tailor`, `cover-letter-writer` | 2-page résumé and 1-page letter per job |
-| 6 | Fill | `form-filler` | a one-page answer sheet per job, then the portal form filled and saved page by page, stopped before submit |
+| 6 | Prepare application | `form-filler` | a one-page answer sheet and candidate-ready checklist; browser assistance only where permitted |
 | 7 | Review | `application-reviewer` | review page text compared with the sheet by script, then a check by eye of the screening answers |
-| 8 | Apply and update | main session | submitted, with the confirmation text in the tracker |
-| 9 | Monitor | `email-monitor` | replies classified, deadlines flagged, follow-ups drafted |
+| 8 | Apply and update | candidate or expressly authorized method | candidate-reviewed submission, with confirmation text in the tracker |
+| 9 | Monitor and network | `email-monitor` | replies, deadlines, weekly referral/recruiter drafts and next actions |
 | 10 | Interview prep | main session | a one-file pack per interview |
 | 11 | Learn | `outcome-analyst` | which sources and résumé versions get replies |
-| 12 | Profile refresh (weekly) | `profile-refresher` | job-board profiles kept current and "recently active" |
+| 12 | Profile review (on request) | `profile-refresher` | accurate profile text and candidate-approved updates |
 
 The full rules are in [`pipeline/STAGES.md`](pipeline/STAGES.md).
+
+For the application-to-interview funnel, see [`pipeline/NETWORKING.md`](pipeline/NETWORKING.md),
+[`pipeline/TRACKER_FIELDS.md`](pipeline/TRACKER_FIELDS.md), and
+[`pipeline/FOLLOW_UP.md`](pipeline/FOLLOW_UP.md). Messages are drafted for the candidate to
+review and send; channel outcomes are measured with raw counts and cohort dates.
 
 ## Which tools it works with
 
@@ -54,21 +59,27 @@ first queue.
 | Tool | Used for | Required or optional | Fallback |
 |---|---|---|---|
 | Claude Code (or Codex, Antigravity) | running the agent | required | none |
-| Claude in Chrome | filling forms, profile refresh, signed-in boards | required for stages 6-8, 12 | you fill from the fill sheet |
-| Python 3.10+ with JobSpy and PDF libraries | search, résumé and letter PDFs | required | none |
+| Browser/computer-use tool in the current agent app | user-visible browser assistance for forms and signed-in boards | optional; only use where the site allows it | you fill from the fill sheet |
+| Python 3.10+ with JobSpy and PDF libraries | scripted discovery, résumé and letter PDFs | required for local scripts; JobSpy discovery is experimental | manual saved alerts, employer careers pages and documented public feeds |
 | Firecrawl connector | reading careers sites and job pages | optional | browser reads the page |
 | Gmail connector | alerts, replies, follow-up drafts | optional | paste replies by hand |
 | Google Sheets connector | tracker | optional | `tracker.csv` |
 | Google Drive connector | run reports | optional | reports kept in the folder |
-| Indeed connector | search without a browser | optional | `tools/discover.py` |
+| Indeed integration | search without a browser, only where the current account and Indeed explicitly permit it | optional | saved alerts and manual site search |
 | Skills `job-pipeline`, `daily-job-run`, `interview-prep`, `follow-up-and-outcomes` and the 9 bots in `.claude/agents` | the procedures and one bot per stage | required (ship with the repo) | `pipeline/STAGES.md` and `pipeline/roles/` read by hand |
 | Built-in skills: chrome-browser, pdf/docx, google-workspace | browser work, reading old résumés, editing Sheets and Docs | optional | do those steps by hand; see "Skills and plugins" in `docs/SETUP.md` |
-| Scheduled tasks | profile refresh, daily run | optional | run by hand |
+| Scheduled tasks | permitted alerts/feeds and read-only funnel reports | optional | run by hand |
+
+## Source permissions and improvements
+
+Before running discovery or browser steps, read [`docs/PIPELINE_IMPROVEMENTS.md`](docs/PIPELINE_IMPROVEMENTS.md). It compares the workflow with current platform rules, documents lower-friction employer job feeds and country-specific eligibility checks, and ranks evidence-backed improvements. A scraper returning results is not permission to automate that source. Current LinkedIn and Indeed terms restrict unauthorized automation; use saved alerts and candidate-controlled site workflows unless the platform has expressly authorized the exact integration.
 
 ## What you need
 
-- One agent tool: Claude Code (with the Claude in Chrome extension for stage 6), Codex, or Antigravity.
-- Python 3.10+ and: `pip install python-jobspy==1.4.1 reportlab pypdf requests beautifulsoup4`
+- One agent tool: Claude Code, Codex Desktop, or Antigravity. Use the browser control available
+  in that app for allowed, candidate-visible form assistance; otherwise create a fill sheet and
+  let the candidate continue manually.
+- Python 3.10+ and: `pip install python-jobspy==1.4.1 reportlab pypdf requests beautifulsoup4`. JobSpy is an experimental source adapter: run it only for sources and access methods allowed by their current terms. Manual discovery is a supported fallback.
 - Connectors, if you want stages 3 and 9 automated: Google Sheets and Gmail (or do those by hand).
 - Windows fonts Tahoma are used by the PDF builders; change the two font lines in
   `tools/resume.py` and `tools/cover_letter.py` on other systems.
@@ -97,10 +108,10 @@ Forms are the expensive stage. These rules came from runs that were cut off by a
 - **Fresh bot, never resumed:** resuming a cut-off bot replays its whole history. Save each page as it is verified so a break loses one page at most.
 - **Per-portal notes:** a bot reads only its portal's section of the portal notes.
 - **Log and budgets:** record every bot run in `tools/bot_usage.csv` and compare with the budgets in `pipeline/STAGES.md`.
-- **Cheaper model for most bots:** hunting, mail, scoring, résumé tailoring, cover letters, review and outcome analysis run on a smaller model (`model: sonnet` in each agent file). Only the two browser bots (form filler, profile refresher) keep the strongest model, because a wrong click can send a bad application.
+- **Cheaper model for most bots:** hunting, mail, scoring, résumé tailoring, cover letters, review and outcome analysis run on a smaller model (`model: sonnet` in each agent file). Browser work is attended and used only where the site's rules permit it.
 - **Check guest or account first:** one click shows whether a portal allows a guest application. Start a form bot only when the form is reachable; a bot that only finds a "Create Account" page still costs a full run.
 - **Small follow-ups in the main session:** answering one or two leftover questions is cheaper done directly than by resuming a large bot, which re-reads its whole history.
-- **Simple forms by hand:** one-page boards (Naukri apply, LinkedIn Easy Apply, Indeed) are filled by the main session; bots are for multi-page portals.
+- **Simple forms:** prepare candidate-ready answers. The candidate reviews and submits on LinkedIn and Indeed unless the platform expressly authorizes the exact automation.
 - **Every new answer saved:** each answer the candidate gives (years in a domain, travel, night shift, tool level) goes into `tools/form_facts.json` at once, so the next form does not stop on it.
 
 ## Finding more than the job boards show
@@ -118,16 +129,17 @@ Forms are the expensive stage. These rules came from runs that were cut off by a
 
 ## Scheduled upkeep
 
-Two scheduled tasks keep the profiles fresh (Claude Code desktop: Scheduled tasks; they run
-while the app is open, in the candidate's own browser):
+Scheduled tasks can check permitted alert emails and public employer feeds (Claude Code
+desktop: Scheduled tasks; they run while the app is open, in the candidate's own browser):
 
 | Task | When | What |
 |---|---|---|
-| Résumé refresh on the main job board | twice a week, morning | re-upload the default résumé so the profile ranks as recently updated |
-| Full profile refresh | weekly | `profile-refresher` updates headline, summary, skills and résumé on each board from approved text |
+| Read-only alert/feed check | daily | check permitted alert emails and documented public employer feeds |
+| Profile review | on request | `profile-refresher` checks accuracy and prepares candidate-approved edits; no activity-only edits |
 
-Both stop on any sign-in, code or captcha and report it. They need the candidate's signed-in
-browser, so they run locally, not in the cloud.
+Profile and résumé changes are candidate-controlled and should be made only when information
+is outdated and the site's current rules permit that access method. Do not schedule activity-only
+edits or repeated résumé uploads.
 
 ## Rules built into it
 
@@ -164,7 +176,7 @@ CODEX.md                               Codex-only setup, environment and fallbac
 .claude/skills/                        job-pipeline, daily-job-run, interview-prep, follow-up-and-outcomes (thin wrappers)
 .claude/agents/                        the 9 bots (thin wrappers)
 tools/discover.py                      search and de-duplicate (JobSpy)
-tools/linkedin_jd.py                   read public LinkedIn job descriptions
+tools/linkedin_jd.py                   legacy; do not use absent LinkedIn authorization
 tools/resume.py                        build 2-page résumé variants (PDF)
 tools/tailor_resume.py                 per-job résumé from approved wording
 tools/cover_letter.py                  one-page cover letters (PDF)

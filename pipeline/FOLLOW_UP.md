@@ -27,8 +27,14 @@ Four sentences: the role and when you applied or interviewed; one line of proof 
 the role; continued interest and notice period; thanks. No pressure and no unconfirmed
 claims. Phone number at the end.
 
-## Learning what works
+## Weekly conversion review
 
-Monthly, from the tracker, count applications and responses by source, by résumé variant and
-by location group. Report counts rather than percentages while numbers are small. Move
-effort towards whatever produced a response, and propose changes rather than making them.
+Use `pipeline/TRACKER_FIELDS.md` for the weekly funnel report. Break out qualified leads,
+candidate-approved applications, human replies, recruiter screens, interviews and offers by
+lead channel and role family. Show raw counts, cohort dates and denominators; keep pending roles
+visible and separate external benchmarks from personal results. Move effort towards channels
+that show promising evidence over mature cohorts, and propose changes rather than silently
+changing search or scoring rules.
+
+Use `pipeline/NETWORKING.md` to prepare weekly referral and recruiter drafts. The candidate
+reviews and sends them; no automatic messages.

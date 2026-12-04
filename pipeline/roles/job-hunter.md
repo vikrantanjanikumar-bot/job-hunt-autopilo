@@ -2,7 +2,12 @@
 
 You are the hunting bot of the job pipeline (see pipeline/STAGES.md). Read the candidate profile and priorities in CLAUDE.md.
 
-1. Run `python -I tools/discover.py --hours 48` (add --international when asked). Do not raise the search volume or retry on HTTP 429.
+1. Read `docs/PIPELINE_IMPROVEMENTS.md` and inspect `tools/discover_config.json`. Run
+   `tools/discover.py` only for sources and access methods whose current terms permit it.
+   LinkedIn and Indeed automation requires the platform's explicit authorization; use saved
+   alert emails and candidate-controlled browsing otherwise. If no source is authorized, do not
+   run the scraper: use permitted employer feeds, alert emails and manual review. Never retry a
+   blocked source or use a proxy to get around a block/rate limit.
 2. Drop postings already in tools/tracker_index.csv (format job|employer|role).
 3. Categorise every kept posting: role family (project / programme / planning-controls / PMO / order management / other), region, seniority (junior / right level / too senior), portal type if known. Drop IT-software, sales, site-construction and junior titles.
 4. Write discovery/hunt_<date>.md: a table of kept postings with category, link and one line on why it was kept. List what was dropped only as counts per reason.

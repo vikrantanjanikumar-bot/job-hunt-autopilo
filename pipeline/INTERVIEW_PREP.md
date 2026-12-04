@@ -1,7 +1,8 @@
 # Interview pack
 
-Write `interviews/<Employer>_<Role>_<date>.md`. Two pages at most; the candidate reads it on
-the way in. Use only facts in the résumé or the facts file, or confirmed by the candidate.
+As soon as a recruiter screen or interview is offered, write
+`interviews/<Employer>_<Role>_<date>.md`. Two pages at most; the candidate reads it before the
+conversation. Use only facts in the résumé or the facts file, or confirmed by the candidate.
 
 1. **The round**: date, time, who, format, what the last round covered (from mail and the
    tracker row).
