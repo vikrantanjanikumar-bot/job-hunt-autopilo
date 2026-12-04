@@ -42,6 +42,36 @@ skip one, the manual fallback applies.
 Check each one: ask the agent for one small read, such as "read the first row of my tracker"
 or "list my last three emails".
 
+## 3b. Skills and plugins
+
+**Comes with the repo (nothing to install):**
+
+- The skill `.claude/skills/job-pipeline` holds the procedure; the stages and gates are in
+  `pipeline/STAGES.md`.
+- The bots in `pipeline/roles/` (job-hunter, fit-scorer, resume-tailor, and the rest).
+  Claude Code picks both up when you open this folder. Check: type `/agents` and see the
+  bots listed; ask "what skills do you have?" and see `job-pipeline`.
+
+**Built-in Anthropic skills the pipeline uses:**
+
+| Skill | Used for |
+|---|---|
+| chrome-browser | working in Claude in Chrome: new tabs, site permissions, when to stop and ask |
+| pdf and docx | reading your old résumés (PDF or Word) |
+| google-workspace | creating or editing Google Sheets and Docs (the tracker, reports) |
+| schedule | cloud scheduled tasks. These run without your computer, so they cannot use your signed-in browser. Use the local **Scheduled** tasks in section 6 for browser work. |
+
+If a skill is missing from `/skills`, update the app or add it from the plugin directory.
+
+**Adding connectors and plugins:**
+
+- Claude desktop app: **Settings > Connectors**. Add Gmail, Google Drive / Sheets and the
+  Indeed connector, then sign in when asked.
+- Firecrawl: get an API key at firecrawl.dev. Add it as a connector, or in a terminal:
+  `claude mcp add firecrawl -e FIRECRAWL_API_KEY=<your-key> -- npx -y firecrawl-mcp`
+- Verify: type `/mcp` to see each server and its state, or ask the agent to list its tools.
+  Then do one small read per connector, as in section 3.
+
 ## 4. Job-board accounts
 
 You sign in yourself, in Chrome. The agent never types your password or a one-time code.

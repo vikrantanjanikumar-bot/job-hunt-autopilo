@@ -61,6 +61,8 @@ first queue.
 | Google Sheets connector | tracker | optional | `tracker.csv` |
 | Google Drive connector | run reports | optional | reports kept in the folder |
 | Indeed connector | search without a browser | optional | `tools/discover.py` |
+| Skills `job-pipeline` and the bots in `.claude/agents` | the procedure and one bot per stage | required (ship with the repo) | `pipeline/STAGES.md` and `pipeline/roles/` read by hand |
+| Built-in skills: chrome-browser, pdf/docx, google-workspace | browser work, reading old résumés, editing Sheets and Docs | optional | do those steps by hand; see "Skills and plugins" in `docs/SETUP.md` |
 | Scheduled tasks | profile refresh, daily run | optional | run by hand |
 
 ## What you need
