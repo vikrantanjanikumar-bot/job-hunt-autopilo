@@ -24,6 +24,7 @@ import csv
 import datetime as dt
 import difflib
 import json
+import logging
 import re
 import time
 from pathlib import Path
@@ -58,6 +59,17 @@ def clean(value):
 
 def hits(words, padded):
     return [w for w in words if w in padded]
+
+
+class JobSpyErrorCapture(logging.Handler):
+    """Capture JobSpy API errors that it logs instead of raising."""
+
+    def __init__(self):
+        super().__init__(level=logging.ERROR)
+        self.messages = []
+
+    def emit(self, record):
+        self.messages.append(record.getMessage())
 
 
 MONTHS = {m: i for i, m in enumerate(
@@ -200,15 +212,29 @@ def main():
                   results_wanted=cfg["results_per_search"], hours_old=hours, verbose=0)
         if site in ("indeed", "glassdoor"):
             kw["country_indeed"] = s.get("country", "india")
+        error_capture = JobSpyErrorCapture()
+        jobspy_logger = logging.getLogger("jobspy")
+        jobspy_logger.addHandler(error_capture)
         try:
             df = scrape_jobs(**kw)
-            fails_by_site[site] = 0
         except Exception as exc:  # noqa: BLE001 - keep going with the other searches
+            jobspy_logger.removeHandler(error_capture)
             fails_by_site[site] = fails_by_site.get(site, 0) + 1
             failures.append(f"{site}: '{s['term']}' / {s['location']}: {type(exc).__name__}: {str(exc)[:120]}")
             say(f"[{i}/{len(searches)}] {site:8} {s['term']} / {s['location']}: FAILED")
             time.sleep(cfg["pause_seconds"])
             continue
+        finally:
+            if error_capture in jobspy_logger.handlers:
+                jobspy_logger.removeHandler(error_capture)
+        if error_capture.messages:
+            fails_by_site[site] = fails_by_site.get(site, 0) + 1
+            detail = error_capture.messages[0][:120]
+            failures.append(f"{site}: '{s['term']}' / {s['location']}: JobSpy error: {detail}")
+            say(f"[{i}/{len(searches)}] {site:8} {s['term']} / {s['location']}: FAILED (JobSpy error)")
+            time.sleep(cfg["pause_seconds"])
+            continue
+        fails_by_site[site] = 0
         say(f"[{i}/{len(searches)}] {site:8} {s['term']} / {s['location']}: {len(df)} rows")
         for _, r in df.iterrows():
             url = clean(r.get("job_url"))
