@@ -42,6 +42,27 @@ or mail connector, `AGENTS.md` says what to do instead (play the roles in turn, 
 sheet for the candidate, keep `tracker.csv`, paste replies). Reports and fixes from Codex and
 Antigravity users are welcome as issues.
 
+## First run
+
+New here? Open the folder in your agent tool and say "start". On the first run the agent
+follows [`docs/ONBOARDING.md`](docs/ONBOARDING.md) and checks [`docs/SETUP.md`](docs/SETUP.md)
+(what to install). Nothing is applied for until you have approved your résumé wording and the
+first queue.
+
+## Tools and connectors
+
+| Tool | Used for | Required or optional | Fallback |
+|---|---|---|---|
+| Claude Code (or Codex, Antigravity) | running the agent | required | none |
+| Claude in Chrome | filling forms, profile refresh, signed-in boards | required for stages 6-8, 12 | you fill from the fill sheet |
+| Python 3.10+ with JobSpy and PDF libraries | search, résumé and letter PDFs | required | none |
+| Firecrawl connector | reading careers sites and job pages | optional | browser reads the page |
+| Gmail connector | alerts, replies, follow-up drafts | optional | paste replies by hand |
+| Google Sheets connector | tracker | optional | `tracker.csv` |
+| Google Drive connector | run reports | optional | reports kept in the folder |
+| Indeed connector | search without a browser | optional | `tools/discover.py` |
+| Scheduled tasks | profile refresh, daily run | optional | run by hand |
+
 ## What you need
 
 - One agent tool: Claude Code (with the Claude in Chrome extension for stage 6), Codex, or Antigravity.
@@ -127,6 +148,9 @@ browser, so they run locally, not in the cloud.
 ## Files
 
 ```
+docs/SETUP.md                          what to install, with checks, permissions, scheduler
+docs/ONBOARDING.md                     the first-run conversation with a new user
+.claude/settings.example.json          example permission rules (allow / ask)
 pipeline/STAGES.md                     the pipeline: stages, gates, commands (all tools)
 pipeline/roles/*.md                    one brief per bot (all tools)
 AGENTS.md                              entry point for Codex, Antigravity and other agents

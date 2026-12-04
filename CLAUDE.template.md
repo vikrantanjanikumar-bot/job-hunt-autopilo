@@ -1,5 +1,7 @@
 # Job-application assistant for <Your Name>
 
+**On the first run, follow docs/ONBOARDING.md; check docs/SETUP.md and ask the user to install anything missing before running stages 1-12.**
+
 Loaded at the start of every session. Standing instructions and facts live here; the live
 queue lives in `RUN_STATE.md`. The procedure is `pipeline/STAGES.md`.
 

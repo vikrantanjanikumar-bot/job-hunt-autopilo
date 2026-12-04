@@ -1,5 +1,7 @@
 # Job application pipeline - instructions for any coding agent
 
+**On the first run, follow docs/ONBOARDING.md; check docs/SETUP.md and ask the user to install anything missing before running stages 1-12.**
+
 This file is read by agents that follow the AGENTS.md convention (OpenAI Codex, Google
 Antigravity and others). Claude Code reads `CLAUDE.md` and thin wrappers under `.claude/`; every
 tool follows the same files in `pipeline/`.
