@@ -302,6 +302,7 @@ def main():
     kept.sort(key=lambda j: (-j["score"], j["company"].lower()))
     seen_path.write_text(json.dumps(seen, indent=0), encoding="utf-8")
 
+    stamp = today.isoformat()
     output_stamp = next_output_stamp(OUT, today)
     with (OUT / f"shortlist_{output_stamp}.csv").open("w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
