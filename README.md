@@ -44,7 +44,7 @@ Antigravity users are welcome as issues.
 
 ## First run
 
-New here? Open the folder in your agent tool and say "start". On the first run the agent
+New here? Install Anthropic skills: `/plugin marketplace add anthropics/skills`. Then open the folder in your agent tool and say "start". On the first run the agent
 follows [`docs/ONBOARDING.md`](docs/ONBOARDING.md) and checks [`docs/SETUP.md`](docs/SETUP.md)
 (what to install). Nothing is applied for until you have approved your résumé wording and the
 first queue.
@@ -61,7 +61,7 @@ first queue.
 | Google Sheets connector | tracker | optional | `tracker.csv` |
 | Google Drive connector | run reports | optional | reports kept in the folder |
 | Indeed connector | search without a browser | optional | `tools/discover.py` |
-| Skills `job-pipeline` and the bots in `.claude/agents` | the procedure and one bot per stage | required (ship with the repo) | `pipeline/STAGES.md` and `pipeline/roles/` read by hand |
+| Skills `job-pipeline`, `daily-job-run`, `interview-prep`, `follow-up-and-outcomes` and the 9 bots in `.claude/agents` | the procedures and one bot per stage | required (ship with the repo) | `pipeline/STAGES.md` and `pipeline/roles/` read by hand |
 | Built-in skills: chrome-browser, pdf/docx, google-workspace | browser work, reading old résumés, editing Sheets and Docs | optional | do those steps by hand; see "Skills and plugins" in `docs/SETUP.md` |
 | Scheduled tasks | profile refresh, daily run | optional | run by hand |
 
@@ -155,9 +155,13 @@ docs/ONBOARDING.md                     the first-run conversation with a new use
 .claude/settings.example.json          example permission rules (allow / ask)
 pipeline/STAGES.md                     the pipeline: stages, gates, commands (all tools)
 pipeline/roles/*.md                    one brief per bot (all tools)
+pipeline/DAILY_RUN.md                  the daily run procedure
+pipeline/INTERVIEW_PREP.md             one-file interview pack
+pipeline/FOLLOW_UP.md                  outcomes, follow-up drafts, learning
 AGENTS.md                              entry point for Codex, Antigravity and other agents
 .agent/                                Antigravity rules and workflow
-.claude/                               Claude Code skill and agents (thin wrappers)
+.claude/skills/                        job-pipeline, daily-job-run, interview-prep, follow-up-and-outcomes (thin wrappers)
+.claude/agents/                        the 9 bots (thin wrappers)
 tools/discover.py                      search and de-duplicate (JobSpy)
 tools/linkedin_jd.py                   read public LinkedIn job descriptions
 tools/resume.py                        build 2-page résumé variants (PDF)

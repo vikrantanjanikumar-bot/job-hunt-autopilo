@@ -44,24 +44,43 @@ or "list my last three emails".
 
 ## 3b. Skills and plugins
 
-**Comes with the repo (nothing to install):**
+**Comes with the repo (nothing to install).** Claude Code picks these up when you open the folder.
 
-- The skill `.claude/skills/job-pipeline` holds the procedure; the stages and gates are in
-  `pipeline/STAGES.md`.
-- The bots in `pipeline/roles/` (job-hunter, fit-scorer, resume-tailor, and the rest).
-  Claude Code picks both up when you open this folder. Check: type `/agents` and see the
-  bots listed; ask "what skills do you have?" and see `job-pipeline`.
-
-**Built-in Anthropic skills the pipeline uses:**
-
-| Skill | Used for |
+| Skill | What it holds |
 |---|---|
-| chrome-browser | working in Claude in Chrome: new tabs, site permissions, when to stop and ask |
-| pdf and docx | reading your old résumés (PDF or Word) |
-| google-workspace | creating or editing Google Sheets and Docs (the tracker, reports) |
-| schedule | cloud scheduled tasks. These run without your computer, so they cannot use your signed-in browser. Use the local **Scheduled** tasks in section 6 for browser work. |
+| `job-pipeline` | the 12-stage procedure and gates (`pipeline/STAGES.md`) |
+| `daily-job-run` | the daily run (`pipeline/DAILY_RUN.md`) |
+| `interview-prep` | one-file interview pack (`pipeline/INTERVIEW_PREP.md`) |
+| `follow-up-and-outcomes` | outcomes, follow-up drafts, what works (`pipeline/FOLLOW_UP.md`) |
 
-If a skill is missing from `/skills`, update the app or add it from the plugin directory.
+Reference docs: `docs/FIT_SCORING.md` (how the match score is built) and `docs/PORTAL_NOTES.md`
+(what each kind of portal does).
+
+The 9 bots in `pipeline/roles/`: application-reviewer, cover-letter-writer, email-monitor,
+fit-scorer, form-filler, job-hunter, outcome-analyst, profile-refresher, resume-tailor.
+Check: type `/agents` and see them listed; ask "list your skills" and see the four above.
+
+**Install Anthropic's public skills.**
+
+1. In Claude Code run: `/plugin marketplace add anthropics/skills`
+2. Run `/plugin` to browse the marketplace and install the packs you want:
+   - document skills: **pdf**, **docx**, xlsx, pptx
+   - example skills such as **skill-creator**
+3. Check: ask "list your skills". The installed ones appear by name.
+
+The Claude desktop app also ships some skills built in; they appear as `anthropic-skills:...`
+(for example `anthropic-skills:pdf`). Claude in Chrome guidance and Google Workspace support
+come with the app and its connectors, so there is nothing separate to install for them.
+
+| Skill | Used for | Required? |
+|---|---|---|
+| pdf | reading old résumés in PDF | **required** |
+| docx | reading old résumés in Word | **required** |
+| chrome-browser (built in) | working in Claude in Chrome: new tabs, permissions, when to stop | required for stages 6-8, 12 (comes with the app) |
+| google-workspace (built in) | creating or editing Sheets and Docs (tracker, reports) | optional |
+| xlsx, pptx | spreadsheets and slide decks | optional |
+| skill-creator | writing your own skills | optional |
+| schedule | cloud scheduled tasks. These run without your computer, so they cannot use your signed-in browser. Use the local **Scheduled** tasks in section 6 for browser work. | optional |
 
 **Adding connectors and plugins:**
 

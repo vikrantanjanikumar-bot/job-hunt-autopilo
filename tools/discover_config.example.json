@@ -5,9 +5,9 @@
   "pause_seconds": 3,
   "shortlist_size": 40,
   "searches": [
-    {"site": "naukri",   "term": "project manager",              "location": "Surat"},
-    {"site": "naukri",   "term": "program manager",              "location": "Surat"},
-    {"site": "naukri",   "term": "project planning manager",     "location": "Surat"},
+    {"site": "naukri",   "term": "project manager",              "location": "Your City"},
+    {"site": "naukri",   "term": "program manager",              "location": "Your City"},
+    {"site": "naukri",   "term": "project planning manager",     "location": "Your City"},
     {"site": "naukri",   "term": "project manager",              "location": "Bharuch"},
     {"site": "naukri",   "term": "project manager",              "location": "Vadodara"},
     {"site": "naukri",   "term": "project manager",              "location": "Ahmedabad"},
@@ -19,7 +19,7 @@
     {"site": "naukri",   "term": "NPI program manager",          "location": "India"},
     {"site": "naukri",   "term": "PMO manager engineering",      "location": "India"},
 
-    {"site": "indeed",   "term": "project manager",              "location": "Surat, Gujarat", "country": "india"},
+    {"site": "indeed",   "term": "project manager",              "location": "Your City, Your State", "country": "india"},
     {"site": "indeed",   "term": "project manager",              "location": "Your City", "country": "india"},
     {"site": "indeed",   "term": "project planning manager",     "location": "Gujarat",        "country": "india"},
     {"site": "indeed",   "term": "program manager",              "location": "Gujarat",        "country": "india"},
@@ -37,7 +37,7 @@
     {"site": "glassdoor", "term": "program manager",             "location": "Pune",      "country": "india"},
     {"site": "glassdoor", "term": "project controls manager",    "location": "Mumbai",    "country": "india"},
 
-    {"site": "linkedin", "term": "project manager",              "location": "Surat, Gujarat, India"},
+    {"site": "linkedin", "term": "project manager",              "location": "Your City, Your State, India"},
     {"site": "linkedin", "term": "program manager",              "location": "Gujarat, India"},
     {"site": "linkedin", "term": "project controls planning manager", "location": "Gujarat, India"},
     {"site": "linkedin", "term": "program manager defence",      "location": "India"},
@@ -66,7 +66,7 @@
     "_note": "NaukriGulf reliable; Foundit returned rows on 1 page in 6 (12 Nov) and has no per-job links. Read each with firecrawl_scrape (formats query, prompt below), save the rows as discovery\\extra_<date>.json, then: discover.py --extra-only --extra discovery\\extra_<date>.json (or add --extra to the full run). 5 credits a page.",
     "prompt": "Return a JSON array of every job result on the page, each {\"title\", \"company\", \"location\", \"posted\", \"url\"} with the full job URL. No other text.",
     "foundit": [
-      "https://www.foundit.in/srp/results?query=project%20manager&locations=Surat",
+      "https://www.foundit.in/srp/results?query=project%20manager&locations=YourCity",
       "https://www.foundit.in/srp/results?query=project%20manager&locations=Ahmedabad",
       "https://www.foundit.in/srp/results?query=project%20manager&locations=Vadodara",
       "https://www.foundit.in/srp/results?query=program%20manager&locations=Gujarat",
@@ -103,7 +103,7 @@
                     "mep ", "hvac", "stem ", "gps", "saas", "website", "night shift", "us shift", "banking", "insurance", "loan", "tele", "store manager"],
 
   "location_scores": [
-    [25, ["surat", "ichchhapor", "sachin"]],
+    [25, ["your city", "ichchhapor", "sachin"]],
     [20, ["bharuch", "ankleshwar", "dahej", "vadodara", "baroda", "ahmedabad", "vapi", "valsad", "navsari", "jamnagar",
           "mundra", "gandhinagar", "rajkot", "halol", "sanand", "gujarat", "gj, india"]],
     [14, ["mumbai", "navi mumbai", "thane", "pune", "abu dhabi", "dubai", "united arab emirates", "uae", "saudi",
@@ -122,7 +122,7 @@
                          "tata consulting engineers", "godrej", "kirloskar", "cummins", "caterpillar", "aggreko", "ksb",
                          "skyroot", "agnikul", "swan defence", "cochin shipyard", "mazagon", "garden reach", "goa shipyard",
                          "john cockerill", "paras defence", "sms group", "danieli", "primetals", "fives", "andritz",
-                         "thermax", "isgec", "knds", "nexter", "rheinmetall", "leonardo", "elbit", "astra microwave",
+                         "isgec", "knds", "nexter", "rheinmetall", "leonardo", "elbit", "astra microwave",
                          "bharat dynamics", "mishra dhatu", "apollo micro", "dcx systems", "centum", "mtar", "azad engineering"],
   "current_employer": ["your current employer"],
   "domain_words": ["defence", "defense", "aerospace", "naval", "marine", "shipbuilding", "shipyard", "manufacturing", "epc",

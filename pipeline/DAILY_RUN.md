@@ -1,0 +1,77 @@
+# Daily run
+
+The daily procedure: state, mail, discovery, rank, apply, follow-ups, log. Rules and facts
+come from `CLAUDE.md`. If `RUN_STATE.md` says applications are paused, do steps 1-4 and 6-7
+only and stop before any form.
+
+## Ways to keep usage low
+
+- **Usage gate.** Before any form, check the usage window. Start forms only if it is at most
+  60% used. Do the no-browser steps first.
+- **Cheaper models.** Hunting, mail, scoring, letters, review and analysis run on a smaller
+  model. Only the browser bot that fills forms keeps the strongest one.
+- **One browser worker.** Search and scoring may run in parallel; form filling runs alone,
+  one form at a time, in fresh tabs. Never resume a cut-off bot; start a new one.
+- Search, scoring and de-duplication run locally in Python. Only short summaries enter the
+  conversation, never raw search results.
+- Mail: list by subject and snippet; open a full alert mail only when it names a real lead.
+- Read only the tracker rows needed, and write them in one call.
+- Questions about years in a domain: check the facts file first. Ask the candidate once for
+  all unknown domains, then record the answers.
+
+## 1. State
+
+- Read `RUN_STATE.md`. Read only the tracker rows it names; check the Job ID in each row.
+- Deadlines inside 5 days go to the front of the queue.
+
+## 2. Mail (last 3 days)
+
+- Look for confirmations, rejections, interview invites, recruiter mail and job alerts.
+- A reply from a person is a response: update the tracker row, tell the candidate first,
+  and build an interview pack (`pipeline/INTERVIEW_PREP.md`) if it is an interview.
+- Job-alert postings join the reading list for step 4.
+
+## 3. Discovery
+
+```
+python -I tools/discover.py
+```
+
+- Writes a dated shortlist (markdown and CSV): the configured boards, last 72 hours, with
+  postings already in the tracker or in earlier shortlists removed.
+- Keep volume low and do not retry blocked sites in a loop; site terms may restrict
+  automated searching. Search terms and score words live in `tools/discover_config.json`.
+- Boards the script cannot search can be read page by page with a reader tool and scored
+  with `--extra`.
+- The tracker match is loose for group names: check the Job ID row before skipping a line.
+- After adding tracker rows, append them to `tools/tracker_index.csv` (`job|employer|role`).
+
+## 4. Rank
+
+- Read each posting from the top of the shortlist, score it (`docs/FIT_SCORING.md`), choose
+  the résumé variant and add a tracker row for every posting above the threshold.
+- Build the apply queue: deadlines first, then priority locations, then freshest.
+
+## 5. Apply (unless paused)
+
+- Read the portal's section of `docs/PORTAL_NOTES.md` first.
+- Fresh browser tabs. Upload the chosen résumé variant first and replace any old résumé on
+  the portal profile. One-page cover letter wherever there is a slot.
+- Park any tab that needs a login, code, captcha, consent or signature, tell the candidate,
+  and carry on in another tab. Do not stop to ask whether to continue.
+- Mark "Submitted" only with a confirmation (page or email).
+
+## 6. Follow-ups
+
+- Follow `pipeline/FOLLOW_UP.md`. Drafts only; never send.
+
+## 7. Log
+
+- Tracker: stage, résumé variant, submitted date.
+- One line in the run log (date, searched, applied, responses, blockers); save a run report.
+- Rewrite `RUN_STATE.md`: queue, open forms, waiting on the candidate, next free row.
+
+## 8. Tell the candidate
+
+Lead with responses from people, then the submitted count, then what needs them (logins,
+codes, drafts to send, decisions), one line each with the row and any deadline.
