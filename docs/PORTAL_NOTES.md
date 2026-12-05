@@ -19,6 +19,13 @@ What the common application systems do, learned the slow way. Add your own.
 - Flow: résumé autofill, My Information, My Experience, questions, disclosures, review.
 - Dropdowns are buttons: click, then pick the option by its exact text (state names may carry
   accents).
+- Speed: set all text inputs in one script (native value setter plus input/change events), and
+  all dropdowns in one script (click `button[aria-haspopup=listbox]`, wait about 700 ms, click
+  the `[role=option]` with the exact text). One round trip per page, not one per field.
+- Searchable lists (Field of Study) do not filter without Enter; leave optional ones empty
+  rather than pressing Enter in a multiselect.
+- After submit, some employers show a "create a candidate profile" pop-up. That needs a
+  password, so it is the candidate's; close it and note it.
 - Language rows can need several levels each (overall, speaking, writing).
 - A text box may hold hidden imported text: select all before typing.
 - Degree lists differ by employer; choose the nearest honest level and put the real name in
