@@ -1,64 +1,70 @@
-"""One-page cover letters for the candidate.
+"""One-page cover letters using approved candidate facts.
 
 Usage:
     python -I tools\\cover_letter.py <letters.json> [reportlab_lib_folder]
 
-letters.json is a list of objects with keys:
-    out   - full path of the PDF to write
-    to    - addressee line, e.g. "Hiring Team, Eaton, Pune"
-    role  - role and requisition, e.g. "Program Manager (Req 76794)"
-    paras - list of paragraphs (reportlab markup: <b>..</b>, &amp;)
-    date  - optional; defaults to today
-
-Prints the page count of each letter; anything other than 1 must be shortened.
+letters.json is a private list of objects with keys out, to, role, and paras; date is optional.
+The candidate's private resume_content.json is loaded only when a letter is actually generated,
+so --help works in a clean public clone without that private file.
 """
-import sys
+import argparse
 import json
+import os
 from datetime import date
 
-import os
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'resume_content.json'),
-          encoding='utf-8') as _f:
-    CAND = json.load(_f)
 
-LIB = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('JOBPIPE_LIB', '')
-if LIB:
-    sys.path.insert(0, LIB)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('letters_json', help='Private JSON file containing approved letter facts')
+    parser.add_argument('reportlab_lib_folder', nargs='?', default=os.environ.get('JOBPIPE_LIB', ''),
+                        help='Optional library folder for the repository runtime')
+    args = parser.parse_args()
 
-from reportlab.lib.pagesizes import A4
-from reportlab.platypus import SimpleDocTemplate, Paragraph
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.lib.colors import HexColor
-from reportlab.lib.units import mm
-from pypdf import PdfReader
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, 'resume_content.json'), encoding='utf-8') as f:
+        candidate = json.load(f)
+    with open(args.letters_json, encoding='utf-8') as f:
+        letters = json.load(f)
 
-pdfmetrics.registerFont(TTFont('Tahoma', r'C:\Windows\Fonts\tahoma.ttf'))
-pdfmetrics.registerFont(TTFont('TahomaBd', r'C:\Windows\Fonts\tahomabd.ttf'))
-body = ParagraphStyle('b', fontName='Tahoma', fontSize=12, leading=16.5, spaceAfter=8)
-name = ParagraphStyle('n', fontName='TahomaBd', fontSize=16, leading=20, textColor=HexColor('#1F3864'))
-bold = ParagraphStyle('bb', parent=body, fontName='TahomaBd')
+    if args.reportlab_lib_folder:
+        import sys
+        sys.path.insert(0, args.reportlab_lib_folder)
 
-d = date.today()
-TODAY = f'{d.day} {d.strftime("%B %Y")}'
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Paragraph
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.lib.colors import HexColor
+    from reportlab.lib.units import mm
+    from pypdf import PdfReader
 
-with open(sys.argv[1], encoding='utf-8') as f:
-    letters = json.load(f)
+    pdfmetrics.registerFont(TTFont('Tahoma', r'C:\Windows\Fonts\tahoma.ttf'))
+    pdfmetrics.registerFont(TTFont('TahomaBd', r'C:\Windows\Fonts\tahomabd.ttf'))
+    body = ParagraphStyle('b', fontName='Tahoma', fontSize=12, leading=16.5, spaceAfter=8)
+    name = ParagraphStyle('n', fontName='TahomaBd', fontSize=16, leading=20,
+                          textColor=HexColor('#1F3864'))
+    bold = ParagraphStyle('bb', parent=body, fontName='TahomaBd')
+    d = date.today()
+    today = f'{d.day} {d.strftime("%B %Y")}'
 
-for L in letters:
-    doc = SimpleDocTemplate(L['out'], pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
-                            topMargin=16 * mm, bottomMargin=14 * mm,
-                            title='Cover Letter - ' + CAND['name'])
-    s = [Paragraph(CAND['name'], name),
-         Paragraph(CAND['contact'], body),
-         Paragraph(L.get('date', TODAY), body),
-         Paragraph(L['to'], body),
-         Paragraph('Application: ' + L['role'], bold),
-         Paragraph('Dear Hiring Team,', body)]
-    s += [Paragraph(p, body) for p in L['paras']]
-    s += [Paragraph('Yours sincerely,', body), Paragraph(CAND['name'], body)]
-    doc.build(s)
-    pages = len(PdfReader(L['out']).pages)
-    flag = 'OK' if pages == 1 else 'TOO LONG - shorten'
-    print(f'{pages} page(s) {flag}: {L["out"]}'.encode('ascii', 'replace').decode())
+    for letter in letters:
+        doc = SimpleDocTemplate(letter['out'], pagesize=A4, leftMargin=20 * mm,
+                                rightMargin=20 * mm, topMargin=16 * mm, bottomMargin=14 * mm,
+                                title='Cover Letter - ' + candidate['name'])
+        story = [Paragraph(candidate['name'], name),
+                 Paragraph(candidate['contact'], body),
+                 Paragraph(letter.get('date', today), body),
+                 Paragraph(letter['to'], body),
+                 Paragraph('Application: ' + letter['role'], bold),
+                 Paragraph('Dear Hiring Team,', body)]
+        story += [Paragraph(p, body) for p in letter['paras']]
+        story += [Paragraph('Yours sincerely,', body), Paragraph(candidate['name'], body)]
+        doc.build(story)
+        pages = len(PdfReader(letter['out']).pages)
+        flag = 'OK' if pages == 1 else 'TOO LONG - shorten'
+        print(f'{pages} page(s) {flag}: {letter["out"]}'.encode('ascii', 'replace').decode())
+
+
+if __name__ == '__main__':
+    main()

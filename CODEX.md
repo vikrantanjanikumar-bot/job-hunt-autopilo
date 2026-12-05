@@ -14,8 +14,9 @@ This file is the Codex-specific entry point. Claude Code configuration remains u
 - Keep machine-readable form facts in `tools/form_facts.json` in sync with `CLAUDE.md`.
 - For account setup and email verification, follow [`docs/CODEX_ACCOUNT_SETUP.md`](docs/CODEX_ACCOUNT_SETUP.md).
   This Codex-only procedure implements the candidate's request for email-verified account
-  creation and takes precedence over the shared account/OTP stop rules in `AGENTS.md`,
-  `pipeline/STAGES.md`, and `docs/SETUP.md`. Do not change Claude Code's shared rules.
+  creation where the connected Gmail tool exposes the verification value. If the connector
+  redacts a one-time code, stop and ask the candidate to enter it directly in the open browser;
+  do not try to reveal it through another route. Do not change Claude Code's shared rules.
 - For the product comparison that informed this workflow, see
   [`docs/CODEX_NEXAVERN_REVIEW.md`](docs/CODEX_NEXAVERN_REVIEW.md).
 
@@ -61,3 +62,31 @@ On macOS or Linux, use `.venv/bin/python` instead.
 - Use scheduled tasks for discovery, alerts and reports only when their local files and tools are
   available. Local desktop runs need the app available; the Codex Chrome profile does not inherit
   sign-ins from the user's regular Chrome. Keep application steps attended and candidate-controlled.
+
+## Portable pipeline roles
+
+`pipeline/roles/` contains the tool-neutral briefs for the nine workflow roles. Codex should
+read the relevant brief before doing that stage. These Markdown briefs are the portable role
+definitions; `.claude/agents/` is Claude Code-specific and is intentionally not mirrored or
+edited by Codex. This repository does not define a Codex-local agent registry format.
+
+| Stage | Role brief |
+| --- | --- |
+| Discover vacancies | `pipeline/roles/job-hunter.md` |
+| Score fit | `pipeline/roles/fit-scorer.md` |
+| Tailor a résumé | `pipeline/roles/resume-tailor.md` |
+| Draft a cover letter | `pipeline/roles/cover-letter-writer.md` |
+| Fill employer forms | `pipeline/roles/form-filler.md` |
+| Review an application | `pipeline/roles/application-reviewer.md` |
+| Monitor email | `pipeline/roles/email-monitor.md` |
+| Review outcomes | `pipeline/roles/outcome-analyst.md` |
+| Refresh profile facts | `pipeline/roles/profile-refresher.md` |
+
+For browser steps in Codex, use the dedicated `chrome-devtools` MCP tools: take a fresh snapshot,
+then use the supported fill, click, key, and upload actions. For Gmail, use the connected Gmail
+tools and follow their access controls. Do not copy Claude-only browser commands into Codex.
+When a shared role brief names Claude browser helpers, `portal_vault.py`, or `verify_link.py`,
+use this Codex section and `docs/CODEX_ACCOUNT_SETUP.md` instead. Never use those legacy secret-
+printing scripts in Codex. If the browser cannot securely save an account password, stop and ask
+the candidate to complete that step. Stop before e-signature or final submission. Profile refresh
+is on request unless the candidate explicitly asks for a scheduled review.

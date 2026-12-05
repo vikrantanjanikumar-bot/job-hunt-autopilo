@@ -18,6 +18,7 @@ import re
 import json
 import subprocess
 import tempfile
+import argparse
 from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,7 +41,13 @@ def overlap(text, jd_set):
 
 
 def main():
-    jd_path, base, slug = sys.argv[1], sys.argv[2], sys.argv[3]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('jd_path', help='Text file containing the job description')
+    parser.add_argument('base', choices=('controls', 'npi', 'defence'),
+                        help='Approved base resume variant')
+    parser.add_argument('slug', help='Employer and role slug for the output filename')
+    args = parser.parse_args()
+    jd_path, base, slug = args.jd_path, args.base, args.slug
     with open(jd_path, encoding='utf-8', errors='replace') as f:
         jd = f.read()
     with open(os.path.join(HERE, 'resume_content.json'), encoding='utf-8') as f:
