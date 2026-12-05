@@ -1,8 +1,8 @@
 # Job hunt autopilot
 
-A working setup that lets an AI coding agent run a job search end to end. **Built for and
-used with [Claude Code](https://claude.com/claude-code); experimental support for OpenAI
-Codex and Google Antigravity.** What it does: find postings, score them against your profile, build a tailored résumé and cover
+A working setup that lets an AI coding agent run a job search end to end. **Built first for
+[Claude Code](https://claude.com/claude-code); it includes a maintained Codex entry point and
+experimental Google Antigravity support.** What it does: find postings, score them against your profile, build a tailored résumé and cover
 letter, fill the employer's form, check it, submit, and watch your mailbox for replies.
 
 It was built and used on a real search. Everything personal has been removed; you add your
@@ -155,12 +155,13 @@ edits or repeated résumé uploads.
   and lists the job's keywords your résumé lacks so you can decide what is true.
 - **You hold the switch for accounts.** By default the bots never create accounts. If you set
   `Career-site accounts: ALLOWED` in `CLAUDE.md`, they make accounts on employers' own career
-  sites only, with your own email, a unique password per site kept in a local vault outside
-  the repository, and email verification that refuses mails from the wrong sender
-  (`docs/ACCOUNTS.md`). Job boards, CAPTCHAs, SMS codes and signatures stay yours.
-- **Employers' own sites first.** `tools/ats_watch.py` reads the public job feeds of the
-  employers you list (Greenhouse, Lever, Ashby; Workday only if you approve it) with the real
-  posting date, and hands them to the same scoring and de-duplication as the job boards.
+  sites only, with your own email, a unique password per site and email verification that
+  refuses mails from the wrong sender (`docs/ACCOUNTS.md`). Codex uses its separate procedure in
+  `docs/CODEX_ACCOUNT_SETUP.md`; job boards, CAPTCHAs, SMS codes and signatures stay yours.
+- **Employers' own sites first.** `tools/ats_watch.py` reads documented public job feeds for
+  Greenhouse, Lever and Ashby and hands them to the same scoring and de-duplication as the job
+  boards. Workday, SmartRecruiters and Oracle are checked on their visible careers pages by a
+  person because this tool has no documented public feed for them.
 - **Checked before sent.** Résumé importers on job portals split one employer into several
   fake jobs and mislabel degrees; stage 7 reads every page back before submit.
 - **One browser worker.** Search and scoring run in parallel; form filling runs alone.

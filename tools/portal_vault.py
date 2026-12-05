@@ -1,7 +1,7 @@
 """Passwords for the candidate's accounts on employers' career sites (stage 6).
 
-    python -I tools/portal_vault.py new ksb.wd3.myworkdayjobs.com      # make and store a password
-    python -I tools/portal_vault.py get ksb.wd3.myworkdayjobs.com      # print it, to type it
+    python -I tools/portal_vault.py new example.wd3.myworkdayjobs.com  # make and store a password
+    python -I tools/portal_vault.py get example.wd3.myworkdayjobs.com  # print it, to type it
     python -I tools/portal_vault.py list                               # sites and dates, no passwords
     python -I tools/portal_vault.py --test
 
@@ -49,7 +49,7 @@ def clean_host(host):
 
 def check_host(host):
     if not host or "." not in host:
-        sys.exit("Give the site's host name, e.g. ksb.wd3.myworkdayjobs.com")
+        sys.exit("Give the site's host name, e.g. example.wd3.myworkdayjobs.com")
     if any(b in host for b in BLOCKED):
         sys.exit(f"{host}: job boards, networks and mail accounts are the candidate's own sign-ups. Refused.")
 
@@ -130,12 +130,12 @@ def self_test():
     import io
     with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
         os.environ["JOB_VAULT"] = str(Path(d) / "v" / "vault.json")
-        main(["new", "https://ksb.wd3.myworkdayjobs.com/KSB_ExternalCareerSite", "--email", "me@example.com"])
-        rec = load()["ksb.wd3.myworkdayjobs.com"]
+        main(["new", "https://example.wd3.myworkdayjobs.com/ExternalCareerSite", "--email", "me@example.com"])
+        rec = load()["example.wd3.myworkdayjobs.com"]
         assert len(rec["password"]) == 20 and rec["email"] == "me@example.com"
         assert stat.S_IMODE(vault_path().stat().st_mode) == 0o600
-        main(["new", "upm.wd3.myworkdayjobs.com"])
-        a, b = (load()[h]["password"] for h in ("ksb.wd3.myworkdayjobs.com", "upm.wd3.myworkdayjobs.com"))
+        main(["new", "sample.wd3.myworkdayjobs.com"])
+        a, b = (load()[h]["password"] for h in ("example.wd3.myworkdayjobs.com", "sample.wd3.myworkdayjobs.com"))
         assert a != b
         for bad in ("www.naukri.com", "linkedin.com"):
             try:

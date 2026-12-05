@@ -124,7 +124,7 @@ def match(mail, tracker):
 
 def mail_date(value):
     m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(value or ""))
-    return dt.date(int(m[1]), int(m[2]), int(m[3])).strftime("%-d %b %Y") if m else str(value or "")
+    return f"{int(m[3])} {dt.date(int(m[1]), int(m[2]), int(m[3])):%b %Y}" if m else str(value or "")
 
 
 def run(mails, tracker):
@@ -164,22 +164,22 @@ def write(proposals, unplaced, path):
 
 
 def self_test():
-    tracker = [("J209", "Eaton", "Program manager - Data Centre"),
-               ("J364", "John Cockerill", "Manager - Planning (10 Years) - Energy"),
-               ("J333", "UPM", "Project Manager (CAPEX investment project)"),
-               ("J399", "Adani", "Lead - Technical (Projects)"),
-               ("J400", "Adani", "Lead - Project Planning & Control")]
+    tracker = [("DEMO-1", "Example Manufacturing", "Program manager - Data Centre"),
+               ("DEMO-2", "Example Energy", "Manager - Planning - Energy"),
+               ("DEMO-3", "Example Materials", "Project Manager CAPEX investment"),
+               ("DEMO-4", "Example Group", "Lead - Technical Projects"),
+               ("DEMO-5", "Example Group", "Lead - Project Planning Control")]
     mails = [
-        {"from": "noreply@talenthub.eaton.com", "from_name": "Eaton TalentHub", "thread_id": "a",
-         "subject": "Update regarding your Eaton application", "date": "2026-12-04",
+        {"from": "noreply@careers.example.com", "from_name": "Example Manufacturing Talent", "thread_id": "a",
+         "subject": "Update regarding your Example Manufacturing application", "date": "2026-12-04",
          "snippet": "Thank you for applying for the position of Program manager - Data Centre. We decided to move forward with other candidates"},
-        {"from": "system@successfactors.eu", "from_name": "Jobs John Cockerill", "thread_id": "b",
-         "subject": "John Cockerill - Your application for the job opportunity Manager -Planning (10 Years) - Energy",
+        {"from": "system@successfactors.example", "from_name": "Example Energy Jobs",
+         "subject": "Example Energy - Your application for Manager - Planning - Energy",
          "date": "2026-12-04", "snippet": "We regret to inform you that your profile does not fully meet"},
-        {"from": "upm@myworkday.com", "from_name": "OurWorkday", "thread_id": "c",
-         "subject": "UPM: Application Received", "date": "2026-12-04",
+        {"from": "materials@myworkday.com", "from_name": "OurWorkday",
+         "subject": "Example Materials: Application Received", "date": "2026-12-04",
          "snippet": "We have received your application for the position of NB6027197 Project Manager"},
-        {"from": "x@workflow.mail.em2.cloud.oracle.com", "from_name": "Adani Talent Acquisition", "thread_id": "d",
+        {"from": "x@workflow.mail.em2.cloud.oracle.com", "from_name": "Example Group Talent Acquisition", "thread_id": "d",
          "subject": "Your recent job application for Lead - Technical (Projects)", "date": "2026-12-04",
          "snippet": "Your application for the position of Lead - Technical (Projects) has been received"},
         {"from": "noreply@glassdoor.com", "from_name": "Glassdoor", "thread_id": "e",
@@ -187,8 +187,8 @@ def self_test():
     ]
     props, unplaced = run(mails, tracker)
     got = {p["job"]: p["type"] for p in props}
-    assert got == {"J209": "rejection", "J364": "rejection", "J333": "acknowledgement",
-                   "J399": "acknowledgement"}, got
+    assert got == {"DEMO-1": "rejection", "DEMO-2": "rejection", "DEMO-3": "acknowledgement",
+                   "DEMO-4": "acknowledgement"}, got
     assert unplaced[0][0] == "job alert"
     print("self-test passed (4 matched, 1 alert)")
 

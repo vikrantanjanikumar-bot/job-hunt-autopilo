@@ -35,12 +35,18 @@ The documented packages are installed with:
 
 On macOS or Linux, use `.venv/bin/python` instead.
 
-## Codex limitations and fallbacks
+## Codex browser session
 
-- Codex Desktop may provide browser or computer-use access, depending on app version, enabled
-  connectors and permissions. Use only the candidate-visible, signed-in session and only where
-  the site allows the access pattern. Without an available permitted browser tool, write a fill
-  sheet under `discovery/` and stop before entering or submitting a form.
+- Use the `chrome-devtools` MCP server in its own Codex-managed Chrome profile. Do not attach to
+  the user's regular Chrome or Claude's active tab group. The server is registered in Codex's
+  user configuration and requires a Codex restart to load. Its separate profile persists
+  between sessions and may need the user to sign in to employer portals.
+- Do not add `--autoConnect` or `--browser-url` to its command. These options attach to an
+  existing Chrome session. Do not use `--isolated` when persistent sign-ins are needed.
+- Follow each site's terms. Keep applications candidate-reviewed and submission candidate-
+  controlled. Never use desktop computer control as a fallback for a missing dedicated browser.
+- If the dedicated browser MCP is unavailable, create a fill sheet under `discovery/` and stop
+  before entering or submitting a form.
 - Without a Sheets connector, keep the tracker in `tracker.csv`.
 - Without a mail connector, ask the candidate to export application replies; the candidate
   handles verification messages themselves. Never ask them to paste a password or one-time code
@@ -48,6 +54,10 @@ On macOS or Linux, use `.venv/bin/python` instead.
 - Create and verify employer-site accounts only under the scoped authorization and safeguards in
   `docs/CODEX_ACCOUNT_SETUP.md`. Never expose or log passwords or one-time codes. Email sending
   and application submission remain separate actions with their own approval rules.
+- Codex must not call `tools/portal_vault.py` or `tools/verify_link.py`: those legacy scripts
+  print credentials or verification tokens to command output, and the vault does not protect
+  file permissions consistently on Windows. Use the dedicated browser's password manager and
+  the Gmail connector under `docs/CODEX_ACCOUNT_SETUP.md` instead.
 - Use scheduled tasks for discovery, alerts and reports only when their local files and tools are
-  available. Local desktop runs need the app/computer available; a cloud run does not inherit a
-  signed-in local browser. Keep any browser application step attended and candidate-controlled.
+  available. Local desktop runs need the app available; the Codex Chrome profile does not inherit
+  sign-ins from the user's regular Chrome. Keep application steps attended and candidate-controlled.

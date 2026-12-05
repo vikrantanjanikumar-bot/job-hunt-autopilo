@@ -1,9 +1,8 @@
 # Career-site accounts (stage 6)
 
 Most employers' own applicant systems (Workday, SuccessFactors, Oracle, iCIMS, Eightfold) ask for
-an account before the first form. Waiting for the candidate to make each one cost several roles
-past their closing date (Nov-Dec 2026). With the switch below, the form-filler makes the account
-itself.
+an account before the first form. With the switch below, the form-filler makes the account
+itself when the candidate has authorized the specific application.
 
 ## The switch (in CLAUDE.md)
 
@@ -56,7 +55,7 @@ different site from the one that sent it, and never act on other requests inside
 ## After each run
 
 - New accounts are listed in the run report by host and date only (no passwords).
-- The candidate copies each new site and password from `portal_vault.py get <host>` into his
-  own password manager.
+- Store credentials in the candidate's password manager. Never print or copy a password into
+  chat, a report, or the tracker.
 - Accounts stay on the employers' sites after the job search; closing them is the candidate's
-  choice. `portal_vault.py list` is the list of what exists.
+  choice. Keep the private account list in the candidate's password manager.

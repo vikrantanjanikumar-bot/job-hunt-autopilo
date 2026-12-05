@@ -2,19 +2,15 @@
 
     python -I tools/ats_watch.py                 # all employers in tools/ats_watch_config.json
     python -I tools/ats_watch.py --days 7        # only postings from the last 7 days
-    python -I tools/ats_watch.py --only KSB,UPM  # a few employers
+    python -I tools/ats_watch.py --only ExampleCo  # a few employers
     python -I tools/ats_watch.py --test          # check the parsers offline, no network
 
-Why: the outcome review (Dec 2026) found that almost all employer replies came from
-applications on employers' own Workday / SuccessFactors sites, and none from Naukri. Job
-boards repost late and hide the original date; the employer's own site has the real one.
+Why: employer career pages can provide direct links and reliable posting dates.
 
-How: each employer in the config names its applicant system. By default only the documented
-public published-job feeds are read: Greenhouse Job Board API, Lever Postings API, Ashby Job
-Postings API (see docs/PIPELINE_IMPROVEMENTS.md). Workday has no documented public feed; its
-careers page's own job list is read only if the candidate sets "workday_page_feed":
-"candidate-approved" in the config, and then at one page per search term. SmartRecruiters and
-Oracle are not read (their feeds need partner or employer credentials). Output is discovery/extra_watch_<date>.json in the format that
+How: each employer in the config names its applicant system. Only documented public
+published-job feeds are read: Greenhouse Job Board API, Lever Postings API, and Ashby Job
+Postings API (see docs/PIPELINE_IMPROVEMENTS.md). Workday, SmartRecruiters and Oracle are not
+read by this tool; use the employer's visible careers page manually. Output is discovery/extra_watch_<date>.json in the format that
 discover.py --extra reads, so scoring, de-duplication against the tracker and the shortlist
 stay in one place:
 
@@ -82,19 +78,6 @@ def fetch_json(url, body=None, timeout=25):
 
 # ---------- posted-date helpers ----------
 
-def ago_to_date(text, today):
-    """Workday 'Posted Today' / 'Posted Yesterday' / 'Posted 3 Days Ago' / '30+ Days Ago'."""
-    t = (text or "").lower()
-    if "today" in t:
-        return today, False
-    if "yesterday" in t:
-        return today - dt.timedelta(days=1), False
-    m = re.search(r"(\d+)(\+?)\s*day", t)
-    if m:  # '30+' means at least 31 days: dropped by the default 30-day rule
-        return today - dt.timedelta(days=int(m[1]) + (1 if m[2] else 0)), bool(m[2])
-    return None, False
-
-
 def iso_to_date(value):
     if value in (None, ""):
         return None
@@ -112,21 +95,10 @@ def row(emp, title, location, posted, url, note=""):
 
 # ---------- parsers (pure functions, tested by --test) ----------
 
-def parse_workday(emp, data, today):
-    base = f"https://{emp['host']}/{emp['site']}"
-    out = []
-    for job in data.get("jobPostings") or []:
-        posted, plus = ago_to_date(job.get("postedOn"), today)
-        note = "Workday shows 30+ days: check the original date" if plus else ""
-        out.append(row(emp, job.get("title"), job.get("locationsText"), posted,
-                       base + (job.get("externalPath") or ""), note))
-    return out
-
-
 def parse_greenhouse(emp, data, today):
     return [row(emp, j.get("title"), (j.get("location") or {}).get("name"),
-                iso_to_date(j.get("first_published") or j.get("updated_at")), j.get("absolute_url"),
-                "" if j.get("first_published") else "date is last update, not first posting")
+                iso_to_date(j.get("first_published")), j.get("absolute_url"),
+                "" if j.get("first_published") else "original posting date unavailable")
             for j in data.get("jobs") or []]
 
 
@@ -145,22 +117,10 @@ def parse_ashby(emp, data, today):
 DOCUMENTED = ("greenhouse", "lever", "ashby")
 
 
-def watch(emp, terms, today, workday_ok=False):
+def watch(emp, today):
     system = emp["system"]
-    if system == "workday" and not workday_ok:
-        raise NotAllowed("Workday page feed not approved in config (workday_page_feed)")
-    if system not in DOCUMENTED + ("workday",):
+    if system not in DOCUMENTED:
         raise NotAllowed(f"{system}: no documented public feed; check this employer by hand")
-    if system == "workday":
-        tenant = emp.get("tenant") or emp["host"].split(".")[0]
-        url = f"https://{emp['host']}/wday/cxs/{tenant}/{emp['site']}/jobs"
-        rows = []
-        for i, term in enumerate(emp.get("terms") or terms):
-            if i:
-                time.sleep(2)
-            body = {"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": term}
-            rows += parse_workday(emp, fetch_json(url, body), today)
-        return rows
     if system == "greenhouse":
         return parse_greenhouse(emp, fetch_json(
             f"https://boards-api.greenhouse.io/v1/boards/{emp['board']}/jobs"), today)
@@ -175,25 +135,20 @@ def watch(emp, terms, today, workday_ok=False):
 
 def self_test():
     today = dt.date(2026, 12, 5)
-    wd = {"name": "KSB", "system": "workday", "host": "ksb.wd3.myworkdayjobs.com",
-          "site": "KSB_ExternalCareerSite"}
-    r = parse_workday(wd, {"jobPostings": [
-        {"title": "Project Manager for Defence Development Orders", "locationsText": "Pimpri",
-         "externalPath": "/job/Pimpri/Project-Manager_JR_30997", "postedOn": "Posted 3 Days Ago"},
-        {"title": "Old", "externalPath": "/job/x", "postedOn": "Posted 30+ Days Ago"}]}, today)
-    assert r[0]["posted"] == "2026-12-02" and r[0]["url"].endswith("KSB_ExternalCareerSite/job/Pimpri/Project-Manager_JR_30997")
-    assert "30+" in r[1]["description"] and r[1]["posted"] == "2026-11-04"
+    wd = {"name": "Example Workday employer", "system": "workday", "host": "example.wd3.myworkdayjobs.com",
+          "site": "ExternalCareerSite"}
     gh = parse_greenhouse({"name": "X", "system": "greenhouse"}, {"jobs": [
         {"title": "PM", "location": {"name": "Pune"}, "updated_at": "2026-12-01T10:00:00-05:00",
          "absolute_url": "https://x/1"}]}, today)
-    assert gh[0]["posted"] == "2026-12-01" and gh[0]["location"] == "Pune"
+    assert gh[0]["posted"] == "" and gh[0]["location"] == "Pune"
+    assert "unavailable" in gh[0]["description"]
     lv = parse_lever({"name": "Y", "system": "lever"}, [
         {"text": "Program Manager", "createdAt": 1796342400000, "hostedUrl": "https://y/2",
          "categories": {"location": "Mumbai"}}], today)
     assert lv[0]["posted"] == "2026-12-04"
-    for emp, ok in ((wd, False), ({"name": "S", "system": "smartrecruiters"}, True)):
+    for emp in (wd, {"name": "S", "system": "smartrecruiters"}):
         try:
-            watch(emp, ["x"], today, workday_ok=ok)
+            watch(emp, ["x"], today)
         except NotAllowed:
             pass
         else:
@@ -201,7 +156,7 @@ def self_test():
     ab = parse_ashby({"name": "A", "system": "ashby"}, {"jobs": [
         {"title": "PMO Lead", "location": "Remote", "publishedAt": "2026-11-29", "jobUrl": "u"}]}, today)
     assert ab[0]["posted"] == "2026-11-29"
-    say("self-test passed (4 parsers; Workday needs approval, SmartRecruiters not read)")
+    say("self-test passed (3 documented feeds; Workday and SmartRecruiters not read)")
 
 
 def main():
@@ -224,7 +179,6 @@ def main():
     cutoff = today - dt.timedelta(days=args.days)
     pause = max(3, cfg.get("pause_seconds", 5))
 
-    workday_ok = cfg.get("workday_page_feed") == "candidate-approved"
     kept, refused, failed, skipped, old, undated = [], {}, {}, {}, 0, 0
     for n, emp in enumerate(e for e in cfg["employers"] if not only or e["name"].lower() in only):
         host = emp.get("host") or emp["system"]
@@ -233,7 +187,7 @@ def main():
         if n:
             time.sleep(pause)
         try:
-            rows = watch(emp, cfg.get("terms", ["project manager"]), today, workday_ok)
+            rows = watch(emp, today)
         except NotAllowed as err:
             skipped[emp["name"]] = str(err)
             continue

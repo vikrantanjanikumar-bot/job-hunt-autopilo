@@ -35,6 +35,8 @@ review. Never create duplicate accounts to get around an existing login, rejecti
    candidate's vault. Never put it in chat, a repository, a report, a screenshot, or the tracker.
    If secure saving is unavailable, stop before setting the password and ask the candidate to
    complete that field.
+   Do not use `tools/portal_vault.py` or `tools/verify_link.py` in Codex; both can print secrets
+   to command output, and the vault's file protection is not reliable on Windows.
 4. After the sign-up form requests email verification, use the connected Gmail tool to search
    only for a new message matching the candidate's address, the employer/ATS sender domain, and
    the current registration window. Read the message only after the candidate has started that

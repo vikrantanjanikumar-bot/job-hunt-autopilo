@@ -1,6 +1,6 @@
 """Pick the verification link or code out of a career-site email, only if the email is genuine.
 
-    python -I tools/verify_link.py --host ksb.wd3.myworkdayjobs.com discovery/verify_mail.json
+    python -I tools/verify_link.py --host example.wd3.myworkdayjobs.com discovery/verify_mail.json
     python -I tools/verify_link.py --test
 
 The email-monitor (or main session) saves the one new mail as JSON {"from", "date", "subject",
@@ -97,18 +97,18 @@ def pick(mail, host, sender_domain="", minutes=30, now=None):
 
 def self_test():
     now = dt.datetime(2026, 12, 5, 10, 0, tzinfo=dt.timezone.utc)
-    good = {"from": "ksb@myworkday.com", "date": "Sat, 05 Dec 2026 09:55:00 +0000", "subject": "Verify your account",
-            "body": "Click https://ksb.wd3.myworkdayjobs.com/KSB_ExternalCareerSite/activate?token=abc123 to verify. Help: https://www.workday.com/privacy"}
-    assert pick(good, "ksb.wd3.myworkdayjobs.com", now=now) == ("link", "https://ksb.wd3.myworkdayjobs.com/KSB_ExternalCareerSite/activate?token=abc123")
+    good = {"from": "example@myworkday.com", "date": "Sat, 05 Dec 2026 09:55:00 +0000", "subject": "Verify your account",
+            "body": "Click https://example.wd3.myworkdayjobs.com/ExternalCareerSite/activate?token=demo123 to verify. Help: https://www.workday.com/privacy"}
+    assert pick(good, "example.wd3.myworkdayjobs.com", now=now) == ("link", "https://example.wd3.myworkdayjobs.com/ExternalCareerSite/activate?token=demo123")
     code = {"from": "noreply@em.eightfold.ai", "date": "2026-12-05T09:58:00Z", "subject": "Your code",
             "body": "Your verification code is 482913. It expires in 10 minutes."}
-    assert pick(code, "eaton.eightfold.ai", now=now) == ("code", "482913")
+    assert pick(code, "sample.eightfold.ai", now=now) == ("code", "482913")
     for bad, why in (
             (dict(good, **{"from": "security@myworkday-support.com"}), "not from"),
             (dict(good, date="Sat, 05 Dec 2026 08:00:00 +0000"), "within"),
             (dict(good, body="Verify at https://evil.example/verify?token=1"), "no single")):
         try:
-            pick(bad, "ksb.wd3.myworkdayjobs.com", now=now)
+            pick(bad, "example.wd3.myworkdayjobs.com", now=now)
         except ValueError as e:
             assert why in str(e), (why, e)
         else:
