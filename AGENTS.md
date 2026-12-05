@@ -26,6 +26,9 @@ Supporting notes: `docs/FIT_SCORING.md` (match score), `docs/PORTAL_NOTES.md` (j
 
 ```
 python -I tools/discover.py --hours 48
+python -I tools/ats_watch.py            # employers' own career sites -> discovery/extra_watch_<date>.json
+python -I tools/discover.py --extra-only --extra discovery/extra_watch_<date>.json
+python -I tools/mail_match.py discovery/mail_raw_<date>.json
 python -I tools/linkedin_jd.py <id> <id> ...
 python -I tools/tailor_resume.py discovery/jd/<file>.txt <variant> <Employer_Role>
 python -I tools/cover_letter.py <letters.json>
@@ -47,8 +50,11 @@ python -I tools/cover_letter.py <letters.json>
 - Truthful always: no certificate, tool, degree or years of experience the candidate does
   not hold. A question `CLAUDE.md` cannot answer is asked once and the answer recorded there.
 - Resume tailoring only reorders approved wording. New wording needs the candidate's approval.
-- Never type passwords or one-time codes, never create accounts, never sign in the
-  candidate's name, never send email. Consents follow what `CLAUDE.md` says.
+- Never send email, never sign in the candidate's name, never pass a CAPTCHA. Consents follow
+  what `CLAUDE.md` says. Accounts on employers' own career sites only when `CLAUDE.md` says
+  `Career-site accounts: ALLOWED`, and then exactly as `docs/ACCOUNTS.md` says (own email,
+  unique password from `tools/portal_vault.py`, email check by `tools/verify_link.py`). Never on
+  job boards or networks.
 - A form counts as filled only after every page has been read back and compared with the facts.
 - Write "Submitted" only when a confirmation page or email exists.
 - Search politely: low volume, no retry loops, no getting round blocks.

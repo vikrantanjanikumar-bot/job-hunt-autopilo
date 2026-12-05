@@ -1,0 +1,16 @@
+{
+  "_note": "Employers for tools/ats_watch.py. Copy to tools/ats_watch_config.json (not committed) and edit. Keep the list to employers you would really join; each one is one or two requests a run. To add a Workday employer, open any of its job links: https://<host>/<site>/job/... gives host and site (drop a leading en-US/). Greenhouse: job-boards.greenhouse.io/<board>. Lever: jobs.lever.co/<company>. SmartRecruiters: jobs.smartrecruiters.com/<company>. Ashby: jobs.ashbyhq.com/<board>. 'verified' = the feed answered on the date given.",
+  "pause_seconds": 5,
+  "terms": ["project manager", "program manager", "planning manager"],
+  "employers": [
+    {"name": "KSB", "system": "workday", "host": "ksb.wd3.myworkdayjobs.com", "site": "KSB_ExternalCareerSite", "verified": "2026-12-05"},
+    {"name": "RTX", "system": "workday", "host": "globalhr.wd5.myworkdayjobs.com", "site": "REC_RTX_Ext_Gateway", "verified": "2026-12-05"},
+    {"name": "Philips", "system": "workday", "host": "philips.wd3.myworkdayjobs.com", "site": "jobs-and-careers", "verified": "2026-12-05"},
+    {"name": "GE Vernova", "system": "workday", "host": "gevernova.wd5.myworkdayjobs.com", "site": "Vernova_ExternalSite", "verified": "2026-12-05"},
+    {"name": "Thales", "system": "workday", "host": "thales.wd3.myworkdayjobs.com", "site": "Careers", "verified": "2026-12-05"},
+    {"name": "Example Greenhouse employer", "system": "greenhouse", "board": "<board>"},
+    {"name": "Example Lever employer", "system": "lever", "company": "<company>"},
+    {"name": "Example SmartRecruiters employer", "system": "smartrecruiters", "company": "<company>", "terms": ["project manager"]},
+    {"name": "Example Ashby employer", "system": "ashby", "board": "<board>"}
+  ]
+}

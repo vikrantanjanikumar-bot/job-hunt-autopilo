@@ -60,9 +60,11 @@ Antigravity users are welcome as issues.
 3. Copy `tools/form_facts.example.json` to `tools/form_facts.json` and fill it in: the machine copy of your form facts. It feeds the per-job answer sheet and the review check. When you give a new answer, record it here and in `CLAUDE.md`.
 4. Copy `tools/discover_config.example.json` to `tools/discover_config.json` and set your
    search terms, locations and the words that raise or lower a posting's reading order.
-5. Create a tracker sheet with the columns listed in `CLAUDE.template.md`, and an empty
+5. Optional: copy `tools/ats_watch_config.example.json` to `tools/ats_watch_config.json` and
+   list the employers whose own career sites to watch.
+6. Create a tracker sheet with the columns listed in `CLAUDE.template.md`, and an empty
    `tools/tracker_index.csv` (one line per job: `J001|Employer|Role`).
-6. Open the folder in your agent tool and say: **run the pipeline** (Antigravity: `/job-pipeline`).
+7. Open the folder in your agent tool and say: **run the pipeline** (Antigravity: `/job-pipeline`).
 
 ## Keeping token use down
 
@@ -82,8 +84,14 @@ Forms are the expensive stage. These rules came from runs that were cut off by a
   A question the facts file cannot answer is asked once, then recorded.
 - **Tailoring never invents.** `tailor_resume.py` only reorders skills and bullets you approved,
   and lists the job's keywords your résumé lacks so you can decide what is true.
-- **You keep the keys.** The bots never type passwords or one-time codes and never create
-  accounts. Consents and signatures are yours unless you say otherwise in `CLAUDE.md`.
+- **You hold the switch for accounts.** By default the bots never create accounts. If you set
+  `Career-site accounts: ALLOWED` in `CLAUDE.md`, they make accounts on employers' own career
+  sites only, with your own email, a unique password per site kept in a local vault outside
+  the repository, and email verification that refuses mails from the wrong sender
+  (`docs/ACCOUNTS.md`). Job boards, CAPTCHAs, SMS codes and signatures stay yours.
+- **Employers' own sites first.** `tools/ats_watch.py` reads the public job feeds of the
+  employers you list (Workday, Greenhouse, Lever, SmartRecruiters, Ashby) with the real
+  posting date, and hands them to the same scoring and de-duplication as the job boards.
 - **Checked before sent.** Résumé importers on job portals split one employer into several
   fake jobs and mislabel degrees; stage 7 reads every page back before submit.
 - **One browser worker.** Search and scoring run in parallel; form filling runs alone.
@@ -99,6 +107,10 @@ AGENTS.md                              entry point for Codex, Antigravity and ot
 .agent/                                Antigravity rules and workflow
 .claude/                               Claude Code skill and agents (thin wrappers)
 tools/discover.py                      search and de-duplicate (JobSpy)
+tools/ats_watch.py                     employers' own career-site feeds (Workday, Greenhouse, ...)
+tools/mail_match.py                    place application mails on tracker rows by rule
+tools/portal_vault.py                  unique career-site passwords in a local vault (docs/ACCOUNTS.md)
+tools/verify_link.py                   safe pick of a verification link or code from a mail
 tools/linkedin_jd.py                   read public LinkedIn job descriptions
 tools/resume.py                        build 2-page résumé variants (PDF)
 tools/tailor_resume.py                 per-job résumé from approved wording
@@ -108,6 +120,7 @@ tools/review_check.py                  scripted comparison of the review page wi
 tools/form_facts.example.json          machine copy of your form facts
 docs/FIT_SCORING.md                    how the match score is built
 docs/PORTAL_NOTES.md                   what each kind of job portal does
+docs/ACCOUNTS.md                       when and how bots may make career-site accounts
 CLAUDE.template.md                     your facts and standing rules
 ```
 
