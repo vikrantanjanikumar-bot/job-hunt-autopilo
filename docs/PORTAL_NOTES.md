@@ -89,5 +89,6 @@ What the common application systems do, learned the slow way. Add your own.
 
 ## Things only the candidate does
 
-Sign-ins, account creation, one-time codes, CAPTCHAs, e-signatures, and consents unless the
-facts file says the assistant may tick them.
+Signing in to accounts the candidate made, job-board and network accounts, SMS codes, CAPTCHAs,
+e-signatures, and consents unless the facts file says the assistant may tick them. Career-site
+accounts with email verification: see `docs/ACCOUNTS.md` (only when CLAUDE.md allows them).

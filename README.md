@@ -96,7 +96,9 @@ Before running discovery or browser steps, read [`docs/PIPELINE_IMPROVEMENTS.md`
    search terms, locations and the words that raise or lower a posting's reading order.
 5. Create a tracker sheet with the columns listed in `CLAUDE.template.md`, and initialize
    `tools/tracker_index.csv` with the header `job|employer|role`. Add one row per job beneath it.
-6. Open the folder in your agent tool and say: **run the pipeline** (Antigravity: `/job-pipeline`).
+6. Optional: copy `tools/ats_watch_config.example.json` to `tools/ats_watch_config.json` and
+   list the employers whose own career sites to watch.
+7. Open the folder in your agent tool and say: **run the pipeline** (Antigravity: `/job-pipeline`).
 
 ## Keeping token use down
 
@@ -151,8 +153,14 @@ edits or repeated résumé uploads.
   jobs abroad get "Negotiable" only.
 - **Tailoring never invents.** `tailor_resume.py` only reorders skills and bullets you approved,
   and lists the job's keywords your résumé lacks so you can decide what is true.
-- **You keep the keys.** The bots never type passwords or one-time codes and never create
-  accounts. Consents and signatures are yours unless you say otherwise in `CLAUDE.md`.
+- **You hold the switch for accounts.** By default the bots never create accounts. If you set
+  `Career-site accounts: ALLOWED` in `CLAUDE.md`, they make accounts on employers' own career
+  sites only, with your own email, a unique password per site kept in a local vault outside
+  the repository, and email verification that refuses mails from the wrong sender
+  (`docs/ACCOUNTS.md`). Job boards, CAPTCHAs, SMS codes and signatures stay yours.
+- **Employers' own sites first.** `tools/ats_watch.py` reads the public job feeds of the
+  employers you list (Greenhouse, Lever, Ashby; Workday only if you approve it) with the real
+  posting date, and hands them to the same scoring and de-duplication as the job boards.
 - **Checked before sent.** Résumé importers on job portals split one employer into several
   fake jobs and mislabel degrees; stage 7 reads every page back before submit.
 - **One browser worker.** Search and scoring run in parallel; form filling runs alone.
@@ -176,6 +184,10 @@ CODEX.md                               Codex-only setup, environment and fallbac
 .claude/skills/                        job-pipeline, daily-job-run, interview-prep, follow-up-and-outcomes (thin wrappers)
 .claude/agents/                        the 9 bots (thin wrappers)
 tools/discover.py                      search and de-duplicate (JobSpy)
+tools/ats_watch.py                     listed employers' published-job feeds (Greenhouse, Lever, Ashby)
+tools/mail_match.py                    place application mails on tracker rows by rule
+tools/portal_vault.py                  unique career-site passwords in a local vault (docs/ACCOUNTS.md)
+tools/verify_link.py                   safe pick of a verification link or code from a mail
 tools/linkedin_jd.py                   legacy; do not use absent LinkedIn authorization
 tools/resume.py                        build 2-page résumé variants (PDF)
 tools/tailor_resume.py                 per-job résumé from approved wording
@@ -185,6 +197,7 @@ tools/review_check.py                  scripted comparison of the review page wi
 tools/form_facts.example.json          machine copy of your form facts
 docs/FIT_SCORING.md                    how the match score is built
 docs/PORTAL_NOTES.md                   what each kind of job portal does
+docs/ACCOUNTS.md                       when and how bots may make career-site accounts
 CLAUDE.template.md                     your facts and standing rules
 ```
 

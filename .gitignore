@@ -5,6 +5,7 @@ CLAUDE.md
 RUN_STATE.md
 tools/resume_content.json
 tools/discover_config.json
+tools/ats_watch_config.json
 tools/tracker_index.csv
 *.pdf
 __pycache__/

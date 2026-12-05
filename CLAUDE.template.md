@@ -12,7 +12,9 @@ queue lives in `RUN_STATE.md`. The procedure is `pipeline/STAGES.md`.
 - Truthful always. Never answer Yes to something I do not hold: <e.g. PMP, a named tool, a degree>.
 - Expected salary: <rule, e.g. "Negotiable" where text is accepted; ceiling ...>.
 - Consents on application forms: <I tick them myself | you may tick privacy/terms and submit>.
-- Never: type passwords or one-time codes, create accounts, sign in my name, send email.
+- Never: sign in my name, send email, pass CAPTCHAs, type SMS codes or e-signatures.
+- Career-site accounts: <NOT ALLOWED | ALLOWED> (employers' own applicant systems only; my own email;
+  unique password per site in the local vault; see docs/ACCOUNTS.md). Job boards and networks: never.
 - A form question you cannot answer from this file: stop and ask me, then add the answer here.
 
 ## Facts for forms

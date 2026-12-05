@@ -8,15 +8,15 @@ gate that must pass before the next stage. The candidate's facts and standing ru
 | # | Stage | Bot | Output | Gate to pass |
 |---|---|---|---|---|
 | 0 | Set up (once) | main session | `CLAUDE.md` facts, resume content file, tracker sheet, search config | candidate has approved the resume wording |
-| 1 | Hunt | `job-hunter` | `discovery/shortlist_<date>[_N].csv`, `descriptions_<date>[_N].json` | source permits the access method; postings are new (not in `tools/tracker_index.csv`); same-day reruns use `_2`, `_3`, etc. and preserve earlier output |
+| 1 | Hunt | `job-hunter` | `discovery/shortlist_<date>[_N].csv`, `descriptions_<date>[_N].json`; listed employers' feeds first via `ats_watch.py` -> `discovery/extra_watch_<date>.json` | source permits the access method; postings are new (not in `tools/tracker_index.csv`); same-day reruns use `_2`, `_3`, etc. and preserve earlier output |
 | 2 | Categorise | `job-hunter` | category per posting: role family, region, seniority, portal type | IT, sales, site-construction and junior titles dropped |
 | 3 | Log | main session | one tracker row per kept posting, stage `Discovery - to read` | row checked by Job ID before any later edit |
 | 4 | Verify and match score | `fit-scorer` | posting checked on the employer's own site (still open, real employer, not a duplicate of a tracker row, no fee or 'pay to apply'); country/work-authorization evidence and check date; fit 0-100, blockers, resume variant, JD saved to `discovery/jd/<JobID>_<Employer>.txt` | open and genuine; source and access permitted; fit above 50 and no honest blocker; else stage `Skipped` with the reason |
 | 5 | Documents | `resume-tailor`, `cover-letter-writer` | `uploads/..._Resume_<slug>_<date>.pdf` (2 pages), `..._Cover_Letter_<date>.pdf` (1 page) | page counts right; no claim outside approved wording |
-| 6 | Prepare application | `form-filler` (one attended browser worker at a time, only where permitted) | answer sheet `discovery/answers/<JobID>.md`; where automation is not permitted, a candidate-ready checklist | stops at logins, OTPs, account creation, e-signatures, or a platform restriction |
+| 6 | Prepare application | `form-filler` (one attended browser worker at a time, only where permitted) | answer sheet `discovery/answers/<JobID>.md`; where automation is not permitted, a candidate-ready checklist | stops at the candidate's own logins, OTPs sent by SMS, CAPTCHAs, e-signatures, or a platform restriction; account creation on an employer's own career site only when `CLAUDE.md` allows it, exactly as `docs/ACCOUNTS.md` says |
 | 7 | Review | `application-reviewer` | `tools/review_check.py` on the review page text, then a check by eye of screening answers against the answer sheet | zero mismatches; importer-made rows removed |
 | 8 | Apply and update | candidate or expressly authorized method | candidate reviews and submits; tracker stage `Submitted (<confirmation text>, <date>)`, resume file in column N, date in column O | a confirmation page or email exists |
-| 9 | Monitor and network | `email-monitor` + main session | replies classified; weekly referral/recruiter drafts; tracker next actions | a person's reply is told to the candidate first; candidate sends all outreach |
+| 9 | Monitor and network | `email-monitor` + main session | `tools/mail_match.py` places portal mails by rule, the model reads the rest; replies classified; weekly referral/recruiter drafts; tracker next actions | a person's reply is told to the candidate first; candidate sends all outreach |
 | 10 | Interview prep | main session (`interview-prep` skill) | one-file pack: company brief, likely questions, evidence-backed answers, salary line | created as soon as a recruiter screen or interview is offered |
 | 11 | Learn | `outcome-analyst` | weekly funnel counts by lead channel, role family and résumé variant | report denominators and cohort dates; propose changes, do not silently tune from small samples |
 | 12 | Profile review (on request) | `profile-refresher` | accuracy review and candidate-approved edits; no activity-only edits | source rules permit the method; every changed section read back |
@@ -34,6 +34,11 @@ routine. Keep live tracker rows and contacts private.
 
 ```
 python -I tools\discover.py --hours 48                      # stages 1-2
+python -I tools\ats_watch.py                                # stage 1, listed employers' Greenhouse/Lever/Ashby feeds
+python -I tools\discover.py --extra-only --extra discovery\extra_watch_<date>.json
+python -I tools\portal_vault.py new <host> --email <own>    # stage 6, only under docs/ACCOUNTS.md
+python -I tools\verify_link.py --host <host> discovery\verify_mail.json
+python -I tools\mail_match.py discovery\mail_raw_<date>.json  # stage 9
 python -I tools\tailor_resume.py discovery\jd\<file>.txt <controls|npi|defence> <Employer_Role>
 python -I tools\cover_letter.py <letters.json>              # 1 page each
 ```
@@ -50,7 +55,10 @@ authorizes that exact access method.
   platform authorization. Prepare forms and answers for candidate review and submission.
 - A form is "filled" only after every page has been read back (stage 7). Resume importers
   split one employer into fake jobs and mislabel degrees: always open the experience page.
-- Consents, account creation, passwords and one-time codes follow the rules in `CLAUDE.md`.
+- Consents, passwords and one-time codes follow the rules in `CLAUDE.md`. Career-site accounts,
+  their passwords and email verification follow `docs/ACCOUNTS.md`, and only when `CLAUDE.md`
+  says `Career-site accounts: ALLOWED`. Job-board accounts, CAPTCHAs, SMS codes and
+  e-signatures stay the candidate's.
 - Before source-specific automation, read `docs/PIPELINE_IMPROVEMENTS.md` and check the site's
   current terms. Do not scrape or automate LinkedIn or Indeed without explicit platform
   authorization. If Naukri India terms or another source's terms cannot be verified, switch to
