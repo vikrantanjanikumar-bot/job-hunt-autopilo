@@ -124,7 +124,8 @@ def match(mail, tracker):
 
 def mail_date(value):
     m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(value or ""))
-    return dt.date(int(m[1]), int(m[2]), int(m[3])).strftime("%-d %b %Y") if m else str(value or "")
+    d = dt.date(int(m[1]), int(m[2]), int(m[3])) if m else None
+    return f"{d.day} {d:%b %Y}" if d else str(value or "")
 
 
 def run(mails, tracker):
