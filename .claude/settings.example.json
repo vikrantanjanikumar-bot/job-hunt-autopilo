@@ -1,0 +1,42 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Grep",
+      "Glob",
+      "Bash(python -I tools/*)",
+      "Bash(git status)",
+      "Bash(git diff*)",
+      "mcp__claude-in-chrome__tabs_context_mcp",
+      "mcp__claude-in-chrome__tabs_create_mcp",
+      "mcp__claude-in-chrome__read_page",
+      "mcp__claude-in-chrome__get_page_text",
+      "mcp__claude-in-chrome__find",
+      "mcp__claude-in-chrome__read_console_messages",
+      "mcp__<sheets-connector>__get_values",
+      "mcp__<sheets-connector>__get_spreadsheet",
+      "mcp__<sheets-connector>__append_values",
+      "mcp__<sheets-connector>__update_values",
+      "mcp__<gmail-connector>__search_threads",
+      "mcp__<gmail-connector>__get_message",
+      "mcp__<gmail-connector>__get_thread",
+      "mcp__<gmail-connector>__create_draft",
+      "mcp__<firecrawl-connector>__firecrawl_scrape",
+      "mcp__<firecrawl-connector>__firecrawl_search",
+      "mcp__<indeed-connector>__search_jobs",
+      "mcp__<indeed-connector>__get_job_details",
+      "mcp__scheduled-tasks__list_scheduled_tasks"
+    ],
+    "ask": [
+      "mcp__<gmail-connector>__send_message",
+      "mcp__<gmail-connector>__reply",
+      "mcp__<gmail-connector>__forward",
+      "mcp__claude-in-chrome__file_upload",
+      "mcp__claude-in-chrome__javascript_tool",
+      "mcp__scheduled-tasks__create_scheduled_task",
+      "mcp__scheduled-tasks__update_scheduled_task",
+      "mcp__scheduled-tasks__delete_scheduled_task",
+      "Bash(git push*)"
+    ]
+  }
+}

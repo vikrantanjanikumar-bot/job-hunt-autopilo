@@ -13,27 +13,32 @@ own facts in two files.
 | # | Stage | Bot | What you get |
 |---|---|---|---|
 | 0 | Set up (once) | you + Claude | your facts file, résumé content, tracker sheet, search words |
-| 1 | Hunt | `job-hunter` | new postings from Naukri, Indeed, Glassdoor and LinkedIn |
+| 1 | Hunt | `job-hunter` | new postings from permitted sources, saved alerts and employer feeds |
 | 2 | Categorise | `job-hunter` | role family, region, seniority; noise dropped |
 | 3 | Log | main session | one row per posting in your tracker sheet |
 | 4 | Verify and match score | `fit-scorer` | posting confirmed open and genuine; fit out of 100 with honest blockers |
 | 5 | Documents | `resume-tailor`, `cover-letter-writer` | 2-page résumé and 1-page letter per job |
-| 6 | Fill | `form-filler` | a one-page answer sheet per job, then the portal form filled and saved page by page, stopped before submit |
+| 6 | Prepare application | `form-filler` | a one-page answer sheet and candidate-ready checklist; browser assistance only where permitted |
 | 7 | Review | `application-reviewer` | review page text compared with the sheet by script, then a check by eye of the screening answers |
-| 8 | Apply and update | main session | submitted, with the confirmation text in the tracker |
-| 9 | Monitor | `email-monitor` | replies classified, deadlines flagged, follow-ups drafted |
+| 8 | Apply and update | candidate or expressly authorized method | candidate-reviewed submission, with confirmation text in the tracker |
+| 9 | Monitor and network | `email-monitor` | replies, deadlines, weekly referral/recruiter drafts and next actions |
 | 10 | Interview prep | main session | a one-file pack per interview |
 | 11 | Learn | `outcome-analyst` | which sources and résumé versions get replies |
-| 12 | Profile refresh (weekly) | `profile-refresher` | job-board profiles kept current and "recently active" |
+| 12 | Profile review (on request) | `profile-refresher` | accurate profile text and candidate-approved updates |
 
 The full rules are in [`pipeline/STAGES.md`](pipeline/STAGES.md).
+
+For the application-to-interview funnel, see [`pipeline/NETWORKING.md`](pipeline/NETWORKING.md),
+[`pipeline/TRACKER_FIELDS.md`](pipeline/TRACKER_FIELDS.md), and
+[`pipeline/FOLLOW_UP.md`](pipeline/FOLLOW_UP.md). Messages are drafted for the candidate to
+review and send; channel outcomes are measured with raw counts and cohort dates.
 
 ## Which tools it works with
 
 | Tool | What it reads | Status |
 |---|---|---|
 | Claude Code | `CLAUDE.md`, `.claude/skills/`, `.claude/agents/` | **supported** - built and used on a real search |
-| OpenAI Codex | `AGENTS.md` | **experimental** - written, not yet run by the authors |
+| OpenAI Codex | `AGENTS.md`, `CODEX.md` | supported entry point; Codex notes are additive and do not change `.claude/` |
 | Google Antigravity | `AGENTS.md`, `.agent/rules/`, `.agent/workflows/job-pipeline.md` (run with `/job-pipeline`) | **experimental** - written, not yet run by the authors |
 
 All three follow the same tool-neutral files: `pipeline/STAGES.md` (the stages and gates)
@@ -42,17 +47,46 @@ or mail connector, `AGENTS.md` says what to do instead (play the roles in turn, 
 sheet for the candidate, keep `tracker.csv`, paste replies). Reports and fixes from Codex and
 Antigravity users are welcome as issues.
 
+## First run
+
+New here? Install Anthropic skills: `/plugin marketplace add anthropics/skills`. Then open the folder in your agent tool and say "start". On the first run the agent
+follows [`docs/ONBOARDING.md`](docs/ONBOARDING.md) and checks [`docs/SETUP.md`](docs/SETUP.md)
+(what to install). Nothing is applied for until you have approved your résumé wording and the
+first queue.
+
+## Tools and connectors
+
+| Tool | Used for | Required or optional | Fallback |
+|---|---|---|---|
+| Claude Code (or Codex, Antigravity) | running the agent | required | none |
+| Browser/computer-use tool in the current agent app | user-visible browser assistance for forms and signed-in boards | optional; only use where the site allows it | you fill from the fill sheet |
+| Python 3.10+ with JobSpy and PDF libraries | scripted discovery, résumé and letter PDFs | required for local scripts; JobSpy discovery is experimental | manual saved alerts, employer careers pages and documented public feeds |
+| Firecrawl connector | reading careers sites and job pages | optional | browser reads the page |
+| Gmail connector | alerts, replies, follow-up drafts | optional | paste replies by hand |
+| Google Sheets connector | tracker | optional | `tracker.csv` |
+| Google Drive connector | run reports | optional | reports kept in the folder |
+| Indeed integration | search without a browser, only where the current account and Indeed explicitly permit it | optional | saved alerts and manual site search |
+| Skills `job-pipeline`, `daily-job-run`, `interview-prep`, `follow-up-and-outcomes` and the 9 bots in `.claude/agents` | the procedures and one bot per stage | required (ship with the repo) | `pipeline/STAGES.md` and `pipeline/roles/` read by hand |
+| Built-in skills: chrome-browser, pdf/docx, google-workspace | browser work, reading old résumés, editing Sheets and Docs | optional | do those steps by hand; see "Skills and plugins" in `docs/SETUP.md` |
+| Scheduled tasks | permitted alerts/feeds and read-only funnel reports | optional | run by hand |
+
+## Source permissions and improvements
+
+Before running discovery or browser steps, read [`docs/PIPELINE_IMPROVEMENTS.md`](docs/PIPELINE_IMPROVEMENTS.md). It compares the workflow with current platform rules, documents lower-friction employer job feeds and country-specific eligibility checks, and ranks evidence-backed improvements. A scraper returning results is not permission to automate that source. Current LinkedIn and Indeed terms restrict unauthorized automation; use saved alerts and candidate-controlled site workflows unless the platform has expressly authorized the exact integration.
+
 ## What you need
 
-- One agent tool: Claude Code (with the Claude in Chrome extension for stage 6), Codex, or Antigravity.
-- Python 3.10+ and: `pip install python-jobspy==1.4.1 reportlab pypdf requests beautifulsoup4`
+- One agent tool: Claude Code, Codex Desktop, or Antigravity. Use the browser control available
+  in that app for allowed, candidate-visible form assistance; otherwise create a fill sheet and
+  let the candidate continue manually.
+- Python 3.10+ and: `pip install python-jobspy==1.4.1 reportlab pypdf requests beautifulsoup4`. JobSpy is an experimental source adapter: run it only for sources and access methods allowed by their current terms. Manual discovery is a supported fallback.
 - Connectors, if you want stages 3 and 9 automated: Google Sheets and Gmail (or do those by hand).
 - Windows fonts Tahoma are used by the PDF builders; change the two font lines in
   `tools/resume.py` and `tools/cover_letter.py` on other systems.
 
 ## Set up (stage 0)
 
-1. Copy `CLAUDE.template.md` to `CLAUDE.md` and fill in your facts and rules.
+1. For Codex, read `CODEX.md` first. Copy `CLAUDE.template.md` to `CLAUDE.md` and fill in your facts and rules; this shared facts file keeps the pipeline scripts compatible with Claude Code.
 2. Copy `tools/resume_content.example.json` to `tools/resume_content.json` and write your
    résumé there: up to three variants (headline, profile, skills) over one shared history.
    Build them: `python -I tools/resume.py tools/resume_content.json uploads _<date>` — each
@@ -60,10 +94,10 @@ Antigravity users are welcome as issues.
 3. Copy `tools/form_facts.example.json` to `tools/form_facts.json` and fill it in: the machine copy of your form facts. It feeds the per-job answer sheet and the review check. When you give a new answer, record it here and in `CLAUDE.md`.
 4. Copy `tools/discover_config.example.json` to `tools/discover_config.json` and set your
    search terms, locations and the words that raise or lower a posting's reading order.
-5. Optional: copy `tools/ats_watch_config.example.json` to `tools/ats_watch_config.json` and
+5. Create a tracker sheet with the columns listed in `CLAUDE.template.md`, and initialize
+   `tools/tracker_index.csv` with the header `job|employer|role`. Add one row per job beneath it.
+6. Optional: copy `tools/ats_watch_config.example.json` to `tools/ats_watch_config.json` and
    list the employers whose own career sites to watch.
-6. Create a tracker sheet with the columns listed in `CLAUDE.template.md`, and an empty
-   `tools/tracker_index.csv` (one line per job: `J001|Employer|Role`).
 7. Open the folder in your agent tool and say: **run the pipeline** (Antigravity: `/job-pipeline`).
 
 ## Keeping token use down
@@ -76,12 +110,47 @@ Forms are the expensive stage. These rules came from runs that were cut off by a
 - **Fresh bot, never resumed:** resuming a cut-off bot replays its whole history. Save each page as it is verified so a break loses one page at most.
 - **Per-portal notes:** a bot reads only its portal's section of the portal notes.
 - **Log and budgets:** record every bot run in `tools/bot_usage.csv` and compare with the budgets in `pipeline/STAGES.md`.
-- **Cheaper model for mechanical bots:** the hunter and the mail monitor run on a smaller model; scoring, letters and review stay on the strongest.
+- **Cheaper model for most bots:** hunting, mail, scoring, résumé tailoring, cover letters, review and outcome analysis run on a smaller model (`model: sonnet` in each agent file). Browser work is attended and used only where the site's rules permit it.
+- **Check guest or account first:** one click shows whether a portal allows a guest application. Start a form bot only when the form is reachable; a bot that only finds a "Create Account" page still costs a full run.
+- **Small follow-ups in the main session:** answering one or two leftover questions is cheaper done directly than by resuming a large bot, which re-reads its whole history.
+- **Simple forms:** prepare candidate-ready answers. The candidate reviews and submits on LinkedIn and Indeed unless the platform expressly authorizes the exact automation.
+- **Every new answer saved:** each answer the candidate gives (years in a domain, travel, night shift, tool level) goes into `tools/form_facts.json` at once, so the next form does not stop on it.
+
+## Finding more than the job boards show
+
+- **Alert emails:** the mail bot sweeps job-alert emails (LinkedIn, Naukri, Indeed, Glassdoor
+  and employer alerts) from subject lines, opening only a few digest mails.
+- **Company watch list:** keep a list of target employers (similar companies to the ones you
+  already like) in `discovery/company_watchlist.md`. Many careers sites cannot be read by
+  search tools; the employer's page on a job board (for example `naukri.com/<company>-jobs`)
+  usually can, and shows posting age.
+- **Location hubs:** big project hubs near you (new plants, industrial cities) are worth a
+  weekly location search of their own.
+- **30-day rule:** skip postings whose original date is over 30 days, even when a board shows
+  them as "reposted"; read the date on the employer's own page.
+
+## Scheduled upkeep
+
+Scheduled tasks can check permitted alert emails and public employer feeds (Claude Code
+desktop: Scheduled tasks; they run while the app is open, in the candidate's own browser):
+
+| Task | When | What |
+|---|---|---|
+| Read-only alert/feed check | daily | check permitted alert emails and documented public employer feeds |
+| Profile review | on request | `profile-refresher` checks accuracy and prepares candidate-approved edits; no activity-only edits |
+
+Profile and résumé changes are candidate-controlled and should be made only when information
+is outdated and the site's current rules permit that access method. Do not schedule activity-only
+edits or repeated résumé uploads.
 
 ## Rules built into it
 
 - **Truthful always.** No certificate, tool, degree or years of experience you do not hold.
-  A question the facts file cannot answer is asked once, then recorded.
+  A question the facts file cannot answer is asked once, then recorded. Tool levels are
+  stated as they are (for example "basic, currently learning" with 0 project years).
+- **Salary rules in your facts file:** a number-only expected-salary box gets a figure from
+  your own rule (for example a market band with a cap you set); text boxes get "Negotiable";
+  jobs abroad get "Negotiable" only.
 - **Tailoring never invents.** `tailor_resume.py` only reorders skills and bullets you approved,
   and lists the job's keywords your résumé lacks so you can decide what is true.
 - **You hold the switch for accounts.** By default the bots never create accounts. If you set
@@ -90,7 +159,7 @@ Forms are the expensive stage. These rules came from runs that were cut off by a
   the repository, and email verification that refuses mails from the wrong sender
   (`docs/ACCOUNTS.md`). Job boards, CAPTCHAs, SMS codes and signatures stay yours.
 - **Employers' own sites first.** `tools/ats_watch.py` reads the public job feeds of the
-  employers you list (Workday, Greenhouse, Lever, SmartRecruiters, Ashby) with the real
+  employers you list (Greenhouse, Lever, Ashby; Workday only if you approve it) with the real
   posting date, and hands them to the same scoring and de-duplication as the job boards.
 - **Checked before sent.** Résumé importers on job portals split one employer into several
   fake jobs and mislabel degrees; stage 7 reads every page back before submit.
@@ -101,17 +170,25 @@ Forms are the expensive stage. These rules came from runs that were cut off by a
 ## Files
 
 ```
+docs/SETUP.md                          what to install, with checks, permissions, scheduler
+docs/ONBOARDING.md                     the first-run conversation with a new user
+.claude/settings.example.json          example permission rules (allow / ask)
 pipeline/STAGES.md                     the pipeline: stages, gates, commands (all tools)
 pipeline/roles/*.md                    one brief per bot (all tools)
+pipeline/DAILY_RUN.md                  the daily run procedure
+pipeline/INTERVIEW_PREP.md             one-file interview pack
+pipeline/FOLLOW_UP.md                  outcomes, follow-up drafts, learning
 AGENTS.md                              entry point for Codex, Antigravity and other agents
+CODEX.md                               Codex-only setup, environment and fallback notes
 .agent/                                Antigravity rules and workflow
-.claude/                               Claude Code skill and agents (thin wrappers)
+.claude/skills/                        job-pipeline, daily-job-run, interview-prep, follow-up-and-outcomes (thin wrappers)
+.claude/agents/                        the 9 bots (thin wrappers)
 tools/discover.py                      search and de-duplicate (JobSpy)
-tools/ats_watch.py                     employers' own career-site feeds (Workday, Greenhouse, ...)
+tools/ats_watch.py                     listed employers' published-job feeds (Greenhouse, Lever, Ashby)
 tools/mail_match.py                    place application mails on tracker rows by rule
 tools/portal_vault.py                  unique career-site passwords in a local vault (docs/ACCOUNTS.md)
 tools/verify_link.py                   safe pick of a verification link or code from a mail
-tools/linkedin_jd.py                   read public LinkedIn job descriptions
+tools/linkedin_jd.py                   legacy; do not use absent LinkedIn authorization
 tools/resume.py                        build 2-page résumé variants (PDF)
 tools/tailor_resume.py                 per-job résumé from approved wording
 tools/cover_letter.py                  one-page cover letters (PDF)

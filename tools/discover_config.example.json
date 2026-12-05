@@ -1,84 +1,18 @@
 {
-  "_note": "Searches for tools\\discover.py. Edit freely. Keep the number of searches modest: each one is a request to a job site.",
+  "_note": "Safe by default: no automated job-board sources are enabled. Add a search only after confirming that the site and access method permit it. Prefer saved email alerts and documented public employer feeds; never bypass blocks or rate limits.",
   "hours_old": 72,
   "results_per_search": 20,
   "pause_seconds": 3,
   "shortlist_size": 40,
-  "searches": [
-    {"site": "naukri",   "term": "project manager",              "location": "Surat"},
-    {"site": "naukri",   "term": "program manager",              "location": "Surat"},
-    {"site": "naukri",   "term": "project planning manager",     "location": "Surat"},
-    {"site": "naukri",   "term": "project manager",              "location": "Bharuch"},
-    {"site": "naukri",   "term": "project manager",              "location": "Vadodara"},
-    {"site": "naukri",   "term": "project manager",              "location": "Ahmedabad"},
-    {"site": "naukri",   "term": "project controls manager",     "location": "Gujarat"},
-    {"site": "naukri",   "term": "project manager defence",      "location": "India"},
-    {"site": "naukri",   "term": "program manager aerospace defence", "location": "India"},
-    {"site": "naukri",   "term": "project manager manufacturing capex", "location": "India"},
-    {"site": "naukri",   "term": "project planning and control manager", "location": "India"},
-    {"site": "naukri",   "term": "NPI program manager",          "location": "India"},
-    {"site": "naukri",   "term": "PMO manager engineering",      "location": "India"},
+  "searches": [],
 
-    {"site": "indeed",   "term": "project manager",              "location": "Surat, Gujarat", "country": "india"},
-    {"site": "indeed",   "term": "project manager",              "location": "Your City", "country": "india"},
-    {"site": "indeed",   "term": "project planning manager",     "location": "Gujarat",        "country": "india"},
-    {"site": "indeed",   "term": "program manager",              "location": "Gujarat",        "country": "india"},
-    {"site": "indeed",   "term": "project controls manager",     "location": "India",          "country": "india"},
-    {"site": "indeed",   "term": "program manager defence aerospace", "location": "India",     "country": "india"},
-    {"site": "indeed",   "term": "project manager manufacturing", "location": "India",         "country": "india"},
-    {"site": "indeed",   "term": "project manager defence",      "location": "United Arab Emirates", "country": "united arab emirates"},
-    {"site": "indeed",   "term": "project controls manager",     "location": "United Arab Emirates", "country": "united arab emirates"},
-    {"site": "indeed",   "term": "program manager",              "location": "Abu Dhabi",      "country": "united arab emirates"},
-    {"site": "indeed",   "term": "project manager manufacturing", "location": "Saudi Arabia",  "country": "saudi arabia"},
-    {"site": "indeed",   "term": "project controls manager",     "location": "Qatar",          "country": "qatar"},
-
-    {"site": "glassdoor", "term": "project manager",             "location": "Ahmedabad", "country": "india"},
-    {"site": "glassdoor", "term": "project manager",             "location": "Vadodara",  "country": "india"},
-    {"site": "glassdoor", "term": "program manager",             "location": "Pune",      "country": "india"},
-    {"site": "glassdoor", "term": "project controls manager",    "location": "Mumbai",    "country": "india"},
-
-    {"site": "linkedin", "term": "project manager",              "location": "Surat, Gujarat, India"},
-    {"site": "linkedin", "term": "program manager",              "location": "Gujarat, India"},
-    {"site": "linkedin", "term": "project controls planning manager", "location": "Gujarat, India"},
-    {"site": "linkedin", "term": "program manager defence",      "location": "India"},
-    {"site": "linkedin", "term": "project controls manager",     "location": "India"},
-    {"site": "linkedin", "term": "NPI program manager manufacturing", "location": "India"},
-    {"site": "linkedin", "term": "project manager defence",      "location": "United Arab Emirates"},
-    {"site": "linkedin", "term": "project controls manager",     "location": "United Arab Emirates"},
-    {"site": "linkedin", "term": "program manager manufacturing", "location": "Saudi Arabia"}
-  ],
-
-  "international_searches": [
-    {"site": "indeed",   "term": "project manager",  "location": "Finland",     "country": "finland"},
-    {"site": "indeed",   "term": "project manager",  "location": "Denmark",     "country": "denmark"},
-    {"site": "indeed",   "term": "project manager",  "location": "Sweden",      "country": "sweden"},
-    {"site": "indeed",   "term": "project manager",  "location": "Norway",      "country": "norway"},
-    {"site": "indeed",   "term": "project manager",  "location": "Netherlands", "country": "netherlands"},
-    {"site": "indeed",   "term": "project manager",  "location": "Switzerland", "country": "switzerland"},
-    {"site": "indeed",   "term": "project manager",  "location": "Luxembourg",  "country": "luxembourg"},
-    {"site": "linkedin", "term": "project manager defence", "location": "Denmark"},
-    {"site": "linkedin", "term": "project manager",  "location": "Finland"},
-    {"site": "linkedin", "term": "project manager",  "location": "Sweden"},
-    {"site": "linkedin", "term": "project manager",  "location": "Iceland"}
-  ],
+  "international_searches": [],
 
   "firecrawl_pages": {
-    "_note": "NaukriGulf reliable; Foundit returned rows on 1 page in 6 (12 Nov) and has no per-job links. Read each with firecrawl_scrape (formats query, prompt below), save the rows as discovery\\extra_<date>.json, then: discover.py --extra-only --extra discovery\\extra_<date>.json (or add --extra to the full run). 5 credits a page.",
-    "prompt": "Return a JSON array of every job result on the page, each {\"title\", \"company\", \"location\", \"posted\", \"url\"} with the full job URL. No other text.",
-    "foundit": [
-      "https://www.foundit.in/srp/results?query=project%20manager&locations=Surat",
-      "https://www.foundit.in/srp/results?query=project%20manager&locations=Ahmedabad",
-      "https://www.foundit.in/srp/results?query=project%20manager&locations=Vadodara",
-      "https://www.foundit.in/srp/results?query=program%20manager&locations=Gujarat",
-      "https://www.foundit.in/srp/results?query=project%20planning%20manager&locations=India",
-      "https://www.foundit.in/srp/results?query=project%20manager%20defence&locations=India"
-    ],
-    "naukrigulf": [
-      "https://www.naukrigulf.com/project-manager-jobs-in-uae",
-      "https://www.naukrigulf.com/project-controls-manager-jobs-in-uae",
-      "https://www.naukrigulf.com/planning-manager-jobs-in-saudi-arabia",
-      "https://www.naukrigulf.com/project-manager-jobs-in-qatar"
-    ]
+    "_note": "No pages are enabled by default. Add only a site/page whose current terms permit the collection method. Prefer official public employer feeds. Do not bypass logins, blocks, CAPTCHAs or rate limits.",
+    "prompt": "Return a JSON array of permitted public job results, each {\"title\", \"company\", \"location\", \"posted\", \"url\"} with the canonical job URL. No other text.",
+    "foundit": [],
+    "naukrigulf": []
   },
 
   "title_core": ["project manager", "program manager", "programme manager", "project management", "program management",
@@ -103,7 +37,7 @@
                     "mep ", "hvac", "stem ", "gps", "saas", "website", "night shift", "us shift", "banking", "insurance", "loan", "tele", "store manager"],
 
   "location_scores": [
-    [25, ["surat", "ichchhapor", "sachin"]],
+    [25, ["your city", "ichchhapor", "sachin"]],
     [20, ["bharuch", "ankleshwar", "dahej", "vadodara", "baroda", "ahmedabad", "vapi", "valsad", "navsari", "jamnagar",
           "mundra", "gandhinagar", "rajkot", "halol", "sanand", "gujarat", "gj, india"]],
     [14, ["mumbai", "navi mumbai", "thane", "pune", "abu dhabi", "dubai", "united arab emirates", "uae", "saudi",
@@ -120,7 +54,10 @@
                          "honeywell", "emerson", "eaton", "schneider", "linde", "thyssenkrupp", "worley", "fluor", "technip",
                          "mcdermott", "kbr", "wood", "aecom", "jacobs", "atkinsrealis", "atkinsréalis", "tata projects",
                          "tata consulting engineers", "godrej", "kirloskar", "cummins", "caterpillar", "aggreko", "ksb",
-                         "skyroot", "agnikul", "swan defence", "cochin shipyard", "mazagon", "garden reach", "goa shipyard"],
+                         "skyroot", "agnikul", "swan defence", "cochin shipyard", "mazagon", "garden reach", "goa shipyard",
+                         "john cockerill", "paras defence", "sms group", "danieli", "primetals", "fives", "andritz",
+                         "isgec", "knds", "nexter", "rheinmetall", "leonardo", "elbit", "astra microwave",
+                         "bharat dynamics", "mishra dhatu", "apollo micro", "dcx systems", "centum", "mtar", "azad engineering"],
   "current_employer": ["your current employer"],
   "domain_words": ["defence", "defense", "aerospace", "naval", "marine", "shipbuilding", "shipyard", "manufacturing", "epc",
                    "heavy engineering", "capex", "plant", "export", "ms project", "cost control", "project controls",

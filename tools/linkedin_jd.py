@@ -4,7 +4,9 @@
 
 Writes discovery\\linkedin_jd_<date>.json (id, title, company, location, criteria,
 description). Paced at one request every 4 seconds; keep the list short (15 or so).
-LinkedIn's terms may restrict automated access; this reads only public guest pages.
+Legacy utility. Public-page visibility is not permission to automate access. Run only if
+LinkedIn expressly authorizes this exact method for the account and use; otherwise use the
+candidate-provided job description or employer's canonical posting.
 """
 import datetime as dt
 import json
