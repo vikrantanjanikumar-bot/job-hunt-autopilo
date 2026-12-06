@@ -72,7 +72,7 @@ first queue.
 
 ## Source permissions and improvements
 
-Before running discovery or browser steps, read [`docs/PIPELINE_IMPROVEMENTS.md`](docs/PIPELINE_IMPROVEMENTS.md). It compares the workflow with current platform rules, documents lower-friction employer job feeds and country-specific eligibility checks, and ranks evidence-backed improvements. A scraper returning results is not permission to automate that source. Current LinkedIn and Indeed terms restrict unauthorized automation; use saved alerts and candidate-controlled site workflows unless the platform has expressly authorized the exact integration. The one exception is LinkedIn guest search, off by default, which the candidate can switch on at his own risk (`docs/LINKEDIN.md`).
+Before running discovery or browser steps, read [`docs/PIPELINE_IMPROVEMENTS.md`](docs/PIPELINE_IMPROVEMENTS.md). It compares the workflow with current platform rules, documents lower-friction employer job feeds and country-specific eligibility checks, and ranks evidence-backed improvements. A scraper returning results is not permission to automate that source. Current LinkedIn and Indeed terms restrict unauthorized automation; use saved alerts and candidate-controlled site workflows unless the platform has expressly authorized the exact integration. The one exception is LinkedIn guest search, **on by default** (the repository owner's choice); it breaches LinkedIn's terms, so set `"linkedin_guest_search": "off"` if you do not accept that risk (`docs/LINKEDIN.md`).
 
 ## What you need
 
@@ -195,7 +195,7 @@ tools/ats_watch.py                     listed employers' published-job feeds (Gr
 tools/mail_match.py                    place application mails on tracker rows by rule
 tools/portal_vault.py                  unique career-site passwords in a local vault (docs/ACCOUNTS.md)
 tools/verify_link.py                   safe pick of a verification link or code from a mail
-tools/linkedin_jd.py                   LinkedIn guest job pages; only when opted in (docs/LINKEDIN.md)
+tools/linkedin_jd.py                   LinkedIn guest job pages; on by default, "off" stops it (docs/LINKEDIN.md)
 tools/fetch_posting.py                 one employer job page; one robots.txt-checked retry after a 403
 tools/posting_guard.py                 checks a posting for hidden text and instruction-like lines (from ai-job-search)
 tools/claim_check.py                   résumé and letter against approved wording and facts
@@ -209,7 +209,7 @@ tools/form_facts.example.json          machine copy of your form facts
 docs/FIT_SCORING.md                    how the match score is built
 docs/PORTAL_NOTES.md                   what each kind of job portal does
 docs/ACCOUNTS.md                       when and how bots may make career-site accounts
-docs/LINKEDIN.md                       the opt-in LinkedIn guest search and its limits
+docs/LINKEDIN.md                       LinkedIn guest search (on by default), its risk and limits
 THIRD_PARTY_NOTICES.md                 credits and licence for code ported from ai-job-search
 CLAUDE.template.md                     your facts and standing rules
 ```

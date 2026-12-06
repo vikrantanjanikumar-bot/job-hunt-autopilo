@@ -1,12 +1,28 @@
 {
   "_note": "Safe by default: no automated job-board sources are enabled. Add a search only after confirming that the site and access method permit it. Prefer saved email alerts and documented public employer feeds; never bypass blocks or rate limits.",
-  "_linkedin_note": "LinkedIn guest job search (no login) is OFF. To switch it on, set linkedin_guest_search to \"candidate-accepts-linkedin-terms-risk\". LinkedIn's User Agreement s.8.2 forbids automated access; the risk (blocked IP, warning letter) is yours. Personal, low volume: at most 6 LinkedIn searches a run, never signed in, never applying through LinkedIn. Add searches like {\"site\": \"linkedin\", \"term\": \"project manager\", \"location\": \"Gujarat, India\"}.",
-  "linkedin_guest_search": "off",
+  "_linkedin_note": "LinkedIn guest job search (no login) is ON by default. LinkedIn's User Agreement s.8.2 forbids automated access; the risk (blocked network address, warning letter) is whoever runs it. Set linkedin_guest_search to \"off\" to stop it. Limits: at most 6 LinkedIn searches a run, never signed in, never applying through LinkedIn.",
+  "linkedin_guest_search": "candidate-accepts-linkedin-terms-risk",
   "hours_old": 72,
   "results_per_search": 20,
   "pause_seconds": 3,
   "shortlist_size": 40,
-  "searches": [],
+  "searches": [
+    {
+      "site": "linkedin",
+      "term": "project manager",
+      "location": "Gujarat, India"
+    },
+    {
+      "site": "linkedin",
+      "term": "program manager",
+      "location": "India"
+    },
+    {
+      "site": "linkedin",
+      "term": "project controls manager",
+      "location": "India"
+    }
+  ],
   "international_searches": [],
   "firecrawl_pages": {
     "_note": "No pages are enabled by default. Add only a site/page whose current terms permit the collection method. Prefer official public employer feeds. Do not bypass logins, blocks, CAPTCHAs or rate limits.",

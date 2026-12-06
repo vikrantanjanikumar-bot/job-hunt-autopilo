@@ -22,10 +22,10 @@ terms permit automated collection. If permission is unclear or access is blocked
 run or retry that source; use saved alerts or manual review instead. Never use a proxy to
 bypass a block or rate limit.
 
-LinkedIn (guest job search, no login) runs only when discover_config.json holds
-"linkedin_guest_search": "candidate-accepts-linkedin-terms-risk". LinkedIn's User Agreement
-(section 8.2) forbids automated access; the candidate takes that risk for personal, low-volume
-use. At most LINKEDIN_MAX searches a run, never signed in, never applying through LinkedIn.
+LinkedIn guest job search (no login) is ON by default (the repository owner's choice,
+6 Dec 2026). "linkedin_guest_search": "off" in discover_config.json switches it off.
+LinkedIn's User Agreement (section 8.2) forbids automated access; whoever runs this takes that
+risk. At most LINKEDIN_MAX searches a run, never signed in, never applying through LinkedIn.
 """
 import argparse
 import csv
@@ -129,10 +129,10 @@ def linkedin_gate(searches, cfg):
     if not li:
         return searches, ""
     other = [s for s in searches if s.get("site") != "linkedin"]
-    if cfg.get("linkedin_guest_search") != LINKEDIN_OPT_IN:
-        return other, (f"LinkedIn: {len(li)} searches skipped (not opted in; see "
-                       "linkedin_guest_search in discover_config.example.json)")
-    note = f"LinkedIn guest search: opted in; {min(len(li), LINKEDIN_MAX)} of {len(li)} searches run"
+    if str(cfg.get("linkedin_guest_search", LINKEDIN_OPT_IN)).lower() == "off":
+        return other, f"LinkedIn: {len(li)} searches skipped (linkedin_guest_search is off)"
+    note = (f"LinkedIn guest search ON (default; LinkedIn's terms forbid automated access - set "
+            f"linkedin_guest_search to \"off\" to stop): {min(len(li), LINKEDIN_MAX)} of {len(li)} searches run")
     return other + li[:LINKEDIN_MAX], note
 
 

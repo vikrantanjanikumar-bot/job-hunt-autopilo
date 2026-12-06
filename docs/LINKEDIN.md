@@ -1,27 +1,28 @@
-# LinkedIn guest search (opt-in)
+# LinkedIn guest search (on by default)
 
 LinkedIn's User Agreement (section 8.2) forbids scraping and automated access to its site. The
-candidate may still choose to run a small, personal guest search, as the ai-job-search
-`linkedin-search` plugin does (it ships disabled for the same reason). That choice is the
-candidate's, and so is the risk: LinkedIn can block the network address, and in principle object
-in writing. No account is involved, so the candidate's LinkedIn profile is not at risk from it.
+repository owner chose on 6 Dec 2026 to run a small guest search by default anyway, as the
+ai-job-search `linkedin-search` plugin can (that plugin ships disabled). Whoever runs this
+repository takes that risk: LinkedIn can block the network address, and in principle object in
+writing. No account is involved, so a LinkedIn profile is not at risk from it.
 
 ## Switch
 
-In `tools/discover_config.json`:
+`tools/discover.py` and `tools/linkedin_jd.py` run LinkedIn unless `tools/discover_config.json`
+holds:
 
 ```
-"linkedin_guest_search": "candidate-accepts-linkedin-terms-risk"
+"linkedin_guest_search": "off"
 ```
 
-Any other value (the example ships `"off"`) skips every LinkedIn search and makes
-`tools/linkedin_jd.py` refuse to run.
+A missing key counts as on. If you fork or copy this repository and do not accept the risk,
+set it to "off" before the first run.
 
-## Limits when on (enforced in code)
+## Limits (enforced in code)
 
 - Guest pages only: never signed in, no cookies, no session reuse.
 - At most 6 LinkedIn searches per `discover.py` run, and 15 job ids per `linkedin_jd.py` run,
-  with the configured pause between requests.
+  with the configured pause between requests. Each run prints that LinkedIn is on.
 - A failure or block (429, 999, empty pages) is not retried; the site is skipped for that run.
 - Discovery only. Applying is done on the employer's own site; LinkedIn Easy Apply is the
   candidate's own action.

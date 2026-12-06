@@ -5,9 +5,9 @@
 Writes discovery\\linkedin_jd_<date>.json (id, title, company, location, criteria,
 description). Paced at one request every 4 seconds; keep the list short (15 or so).
 Public-page visibility is not permission to automate access: LinkedIn's User Agreement
-(section 8.2) forbids it. Runs only when tools/discover_config.json holds
-"linkedin_guest_search": "candidate-accepts-linkedin-terms-risk" (the candidate's own,
-personal, low-volume choice), at most 15 ids a run. Otherwise use the employer's canonical
+(section 8.2) forbids it. On by default (the repository owner's
+choice); "linkedin_guest_search": "off" in tools/discover_config.json stops it. At most 15 ids
+a run. Otherwise use the employer's canonical
 posting or the text the candidate pastes.
 """
 import datetime as dt
@@ -36,15 +36,15 @@ OPT_IN = "candidate-accepts-linkedin-terms-risk"
 def opted_in():
     cfg = Path(__file__).resolve().parent / "discover_config.json"
     try:
-        return json.loads(cfg.read_text(encoding="utf-8")).get("linkedin_guest_search") == OPT_IN
+        value = json.loads(cfg.read_text(encoding="utf-8")).get("linkedin_guest_search", OPT_IN)
     except (OSError, ValueError):
-        return False
+        return True
+    return str(value).lower() != "off"
 
 
 def main(ids):
     if not opted_in():
-        sys.exit("LinkedIn reading is off. Set linkedin_guest_search in tools/discover_config.json "
-                 "(see discover_config.example.json) only if you accept LinkedIn's terms risk.")
+        sys.exit("LinkedIn reading is off (linkedin_guest_search is \"off\" in tools/discover_config.json).")
     if len(ids) > 15:
         sys.exit(f"{len(ids)} ids given; at most 15 a run.")
     OUT.mkdir(exist_ok=True)

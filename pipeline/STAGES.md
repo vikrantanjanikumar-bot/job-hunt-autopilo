@@ -47,8 +47,8 @@ python -I tools\cover_letter.py <letters.json>              # 1 page each
 ```
 
 `tools/linkedin_jd.py` reads LinkedIn guest job pages and, like LinkedIn searches in
-`tools/discover.py`, runs only when `tools/discover_config.json` holds
-`"linkedin_guest_search": "candidate-accepts-linkedin-terms-risk"` (see `docs/LINKEDIN.md`).
+`tools/discover.py`, is on by default; `"linkedin_guest_search": "off"` in
+`tools/discover_config.json` stops both (see `docs/LINKEDIN.md`).
 
 ## Rules that hold in every stage
 
@@ -56,8 +56,8 @@ python -I tools\cover_letter.py <letters.json>              # 1 page each
 - Resume tailoring only reorders approved skills and bullets. New wording needs approval.
 - One browser worker at a time. Search and scoring bots never open the browser.
 - Candidate-controlled flows: do not automate LinkedIn or Indeed actions without exact
-  platform authorization. Only exception: LinkedIn guest job search and guest job pages, when
-  the candidate has opted in (`docs/LINKEDIN.md`); never signed in, never applying. Prepare forms and answers for candidate review and submission.
+  platform authorization. Only exception: LinkedIn guest job search and guest job pages, on by
+  default unless switched off (`docs/LINKEDIN.md`); never signed in, never applying. Prepare forms and answers for candidate review and submission.
 - A form is "filled" only after every page has been read back (stage 7). Resume importers
   split one employer into fake jobs and mislabel degrees: always open the experience page.
 - Consents, passwords and one-time codes follow the rules in `CLAUDE.md`. Career-site accounts,

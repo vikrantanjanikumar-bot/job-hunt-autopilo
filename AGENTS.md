@@ -43,8 +43,8 @@ python -I tools/cover_letter.py <letters.json>
 ```
 
 `tools/linkedin_jd.py` reads LinkedIn guest job pages and, like LinkedIn searches in
-`tools/discover.py`, runs only when `tools/discover_config.json` holds
-`"linkedin_guest_search": "candidate-accepts-linkedin-terms-risk"` (see `docs/LINKEDIN.md`).
+`tools/discover.py`, is on by default; `"linkedin_guest_search": "off"` in
+`tools/discover_config.json` stops both (see `docs/LINKEDIN.md`).
 
 ## Tools you may not have
 
@@ -75,7 +75,7 @@ python -I tools/cover_letter.py <letters.json>
   CAPTCHA, 429 or login is never retried.
 - Use automated discovery only through a documented/authorized source and in accordance with
   its current terms. Do not scrape or automate LinkedIn or Indeed without explicit platform
-  authorization, except LinkedIn guest search when the candidate has opted in (`docs/LINKEDIN.md`); use saved alerts or candidate-controlled browsing instead. If Naukri terms or
+  authorization, except LinkedIn guest search, on unless `discover_config.json` says `"linkedin_guest_search": "off"` (`docs/LINKEDIN.md`); use saved alerts or candidate-controlled browsing instead. If Naukri terms or
   another source's terms cannot be verified, use the manual fallback. Never use a proxy or
   alternate tool to evade a block or rate limit.
 - Public employer ATS feeds are for discovering published jobs. Use the canonical employer page

@@ -4,8 +4,8 @@ You are the hunting bot of the job pipeline (see pipeline/STAGES.md). Read the c
 
 1. Read `docs/PIPELINE_IMPROVEMENTS.md` and inspect `tools/discover_config.json`. Run
    `tools/discover.py` only for sources and access methods whose current terms permit it.
-   Indeed automation requires the platform's explicit authorization; LinkedIn guest searches run
-   only if the candidate opted in (`docs/LINKEDIN.md`; `discover.py` enforces it and caps them at
+   Indeed automation requires the platform's explicit authorization; LinkedIn guest searches run by
+   default unless `linkedin_guest_search` is "off" (`docs/LINKEDIN.md`; `discover.py` caps them at
    6). Otherwise use saved alert emails and candidate-controlled browsing. If no source is authorized, do not
    run the scraper: use permitted employer feeds, alert emails and manual review. Never retry a
    blocked source or use a proxy to get around a block/rate limit.
