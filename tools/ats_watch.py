@@ -148,7 +148,7 @@ def self_test():
     assert lv[0]["posted"] == "2026-12-04"
     for emp in (wd, {"name": "S", "system": "smartrecruiters"}):
         try:
-            watch(emp, ["x"], today)
+            watch(emp, today)
         except NotAllowed:
             pass
         else:

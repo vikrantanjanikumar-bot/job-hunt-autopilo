@@ -21,6 +21,11 @@ reading the job description. Run this only for sources and access methods whose 
 terms permit automated collection. If permission is unclear or access is blocked, do not
 run or retry that source; use saved alerts or manual review instead. Never use a proxy to
 bypass a block or rate limit.
+
+LinkedIn (guest job search, no login) runs only when discover_config.json holds
+"linkedin_guest_search": "candidate-accepts-linkedin-terms-risk". LinkedIn's User Agreement
+(section 8.2) forbids automated access; the candidate takes that risk for personal, low-volume
+use. At most LINKEDIN_MAX searches a run, never signed in, never applying through LinkedIn.
 """
 import argparse
 import csv
@@ -112,6 +117,23 @@ def parse_posted(text, today):
         d = dt.date(today.year, MONTHS[m[2]], int(m[1]))
         return d if d <= today else d.replace(year=today.year - 1)
     return None
+
+
+LINKEDIN_OPT_IN = "candidate-accepts-linkedin-terms-risk"
+LINKEDIN_MAX = 6
+
+
+def linkedin_gate(searches, cfg):
+    """Drop LinkedIn searches unless the candidate opted in; cap them when he did."""
+    li = [s for s in searches if s.get("site") == "linkedin"]
+    if not li:
+        return searches, ""
+    other = [s for s in searches if s.get("site") != "linkedin"]
+    if cfg.get("linkedin_guest_search") != LINKEDIN_OPT_IN:
+        return other, (f"LinkedIn: {len(li)} searches skipped (not opted in; see "
+                       "linkedin_guest_search in discover_config.example.json)")
+    note = f"LinkedIn guest search: opted in; {min(len(li), LINKEDIN_MAX)} of {len(li)} searches run"
+    return other + li[:LINKEDIN_MAX], note
 
 
 def load_tracker():
@@ -213,6 +235,9 @@ def main():
     sites = {s.strip().lower() for s in args.sites.split(",") if s.strip()}
     pool = cfg["searches"] + (cfg.get("international_searches", []) if args.international else [])
     searches = [s for s in pool if not sites or s["site"] in sites]
+    searches, li_note = linkedin_gate(searches, cfg)
+    if li_note:
+        say(li_note)
     if args.max_searches:
         searches = searches[:args.max_searches]
     if args.extra_only:

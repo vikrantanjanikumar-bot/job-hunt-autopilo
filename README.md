@@ -72,7 +72,7 @@ first queue.
 
 ## Source permissions and improvements
 
-Before running discovery or browser steps, read [`docs/PIPELINE_IMPROVEMENTS.md`](docs/PIPELINE_IMPROVEMENTS.md). It compares the workflow with current platform rules, documents lower-friction employer job feeds and country-specific eligibility checks, and ranks evidence-backed improvements. A scraper returning results is not permission to automate that source. Current LinkedIn and Indeed terms restrict unauthorized automation; use saved alerts and candidate-controlled site workflows unless the platform has expressly authorized the exact integration.
+Before running discovery or browser steps, read [`docs/PIPELINE_IMPROVEMENTS.md`](docs/PIPELINE_IMPROVEMENTS.md). It compares the workflow with current platform rules, documents lower-friction employer job feeds and country-specific eligibility checks, and ranks evidence-backed improvements. A scraper returning results is not permission to automate that source. Current LinkedIn and Indeed terms restrict unauthorized automation; use saved alerts and candidate-controlled site workflows unless the platform has expressly authorized the exact integration. The one exception is LinkedIn guest search, off by default, which the candidate can switch on at his own risk (`docs/LINKEDIN.md`).
 
 ## What you need
 
@@ -162,6 +162,12 @@ edits or repeated résumé uploads.
   Greenhouse, Lever and Ashby and hands them to the same scoring and de-duplication as the job
   boards. Workday, SmartRecruiters and Oracle are checked on their visible careers pages by a
   person because this tool has no documented public feed for them.
+- **Postings checked before they are read.** `tools/posting_guard.py` (from ai-job-search)
+  removes hidden text from a job posting and quotes any line aimed at an AI agent, before a bot
+  reads or scores it.
+- **Documents reviewed by a second bot.** `document-reviewer` runs `tools/claim_check.py` and
+  checks every résumé line, number and certificate against your approved wording before a
+  document is attached.
 - **Checked before sent.** Résumé importers on job portals split one employer into several
   fake jobs and mislabel degrees; stage 7 reads every page back before submit.
 - **One browser worker.** Search and scoring run in parallel; form filling runs alone.
@@ -189,7 +195,11 @@ tools/ats_watch.py                     listed employers' published-job feeds (Gr
 tools/mail_match.py                    place application mails on tracker rows by rule
 tools/portal_vault.py                  unique career-site passwords in a local vault (docs/ACCOUNTS.md)
 tools/verify_link.py                   safe pick of a verification link or code from a mail
-tools/linkedin_jd.py                   legacy; do not use absent LinkedIn authorization
+tools/linkedin_jd.py                   LinkedIn guest job pages; only when opted in (docs/LINKEDIN.md)
+tools/fetch_posting.py                 one employer job page; one robots.txt-checked retry after a 403
+tools/posting_guard.py                 checks a posting for hidden text and instruction-like lines (from ai-job-search)
+tools/claim_check.py                   résumé and letter against approved wording and facts
+tests/                                 unit tests (python -m unittest discover tests)
 tools/resume.py                        build 2-page résumé variants (PDF)
 tools/tailor_resume.py                 per-job résumé from approved wording
 tools/cover_letter.py                  one-page cover letters (PDF)
@@ -199,6 +209,8 @@ tools/form_facts.example.json          machine copy of your form facts
 docs/FIT_SCORING.md                    how the match score is built
 docs/PORTAL_NOTES.md                   what each kind of job portal does
 docs/ACCOUNTS.md                       when and how bots may make career-site accounts
+docs/LINKEDIN.md                       the opt-in LinkedIn guest search and its limits
+THIRD_PARTY_NOTICES.md                 credits and licence for code ported from ai-job-search
 CLAUDE.template.md                     your facts and standing rules
 ```
 
