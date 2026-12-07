@@ -4,6 +4,11 @@ import sys
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import claim_check  # noqa: E402
+import mail_match  # noqa: E402
+import tailor_resume  # noqa: E402
+
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLE_NAMES = (
@@ -11,6 +16,7 @@ ROLE_NAMES = (
     "fit-scorer",
     "resume-tailor",
     "cover-letter-writer",
+    "document-reviewer",
     "form-filler",
     "application-reviewer",
     "email-monitor",
@@ -20,6 +26,35 @@ ROLE_NAMES = (
 
 
 class CodexPipelineContractTests(unittest.TestCase):
+    def test_claim_checker_keeps_negation_scoped_to_the_claim(self):
+        content = {"name": "Candidate", "profile": "Project manager with approved experience."}
+        facts = {"not_held": ["PMP"]}
+        resume = "Candidate\n" + ("Project manager with approved experience.\n" * 30)
+        flags = claim_check.check(resume, "PMP is not required, but I am PMP certified.",
+                                  content, facts, facts["not_held"], "Candidate")
+        self.assertTrue(any(kind == "not held" for kind, *_ in flags))
+
+    def test_claim_checker_flags_unapproved_single_digit_numbers(self):
+        content = {"name": "Candidate", "profile": "Project manager with approved experience."}
+        resume = "Candidate\n" + ("Project manager with approved experience.\n" * 30)
+        flags = claim_check.check(resume, "I managed 7 projects.", content, {}, [], "Candidate")
+        self.assertTrue(any(kind == "number" and "7" in reason for kind, reason, *_ in flags))
+
+    def test_mail_match_leaves_duplicate_role_tie_unplaced(self):
+        tracker = [("DUP-1", "Acme", "Project Manager"), ("DUP-2", "Acme", "Project Manager")]
+        mail = {"from": "jobs@acme.com", "from_name": "Acme Careers",
+                "subject": "Update on your Project Manager application"}
+        self.assertIsNone(mail_match.match(mail, tracker))
+        proposals, unplaced = mail_match.run([mail], tracker)
+        self.assertEqual(proposals, [])
+        self.assertEqual(unplaced[0][2], "no confident row")
+
+    def test_resume_slug_is_path_safe(self):
+        self.assertEqual(tailor_resume.safe_slug("Thales_Program-Manager_R033"), "Thales_Program-Manager_R033")
+        for slug in ("..", "../outside", "A/B", "A\\B", "", "x" * 81):
+            with self.subTest(slug=slug):
+                self.assertIsNone(tailor_resume.safe_slug(slug))
+
     def test_all_portable_role_briefs_are_present_and_routed(self):
         codex = (ROOT / "CODEX.md").read_text(encoding="utf-8")
         for role in ROLE_NAMES:

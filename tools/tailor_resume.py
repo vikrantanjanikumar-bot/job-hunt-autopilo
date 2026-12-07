@@ -32,6 +32,11 @@ associated relevant define defined respect case members managers functionally ch
 project/system based using use used make made take taken given within without'''.split())
 
 
+def safe_slug(value):
+    """Accept filename-safe labels only; never let job text become a path."""
+    return value if re.fullmatch(r"[A-Za-z0-9_-]{1,80}", value or "") else None
+
+
 def words(text):
     return [w for w in re.findall(r'[a-z][a-z0-9+/&-]{2,}', text.lower()) if w not in STOP]
 
@@ -48,6 +53,8 @@ def main():
     parser.add_argument('slug', help='Employer and role slug for the output filename')
     args = parser.parse_args()
     jd_path, base, slug = args.jd_path, args.base, args.slug
+    if safe_slug(slug) is None:
+        parser.error('slug must be 1-80 ASCII letters, digits, underscores, or hyphens')
     with open(jd_path, encoding='utf-8', errors='replace') as f:
         jd = f.read()
     with open(os.path.join(HERE, 'resume_content.json'), encoding='utf-8') as f:

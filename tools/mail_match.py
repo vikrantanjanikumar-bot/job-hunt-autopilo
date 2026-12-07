@@ -99,10 +99,10 @@ def employer_hints(mail):
 
 
 def match(mail, tracker):
-    """Return (job, employer, role, confidence) or None."""
+    """Return the unique best row, or None when matching is ambiguous."""
     hints = employer_hints(mail)
     subject = norm(mail.get("subject") or "") + " " + norm(mail.get("snippet") or "")
-    best = None
+    ranked = []
     for job, employer, role in tracker:
         emp = norm_company(employer)
         if not emp:
@@ -117,9 +117,13 @@ def match(mail, tracker):
             words = [w for w in r.split() if len(w) > 2]
             score = sum(w in subject.split() for w in words) / max(1, len(words))
             score = max(score, difflib.SequenceMatcher(None, r, subject[:len(r) + 20]).ratio() * 0.9)
-        if not best or score > best[3]:
-            best = (job, employer, role, round(score, 2))
-    return best
+        ranked.append((job, employer, role, round(score, 2)))
+    if not ranked:
+        return None
+    ranked.sort(key=lambda row: row[3], reverse=True)
+    if len(ranked) > 1 and ranked[0][3] == ranked[1][3]:
+        return None
+    return ranked[0]
 
 
 def mail_date(value):
@@ -191,7 +195,14 @@ def self_test():
     assert got == {"DEMO-1": "rejection", "DEMO-2": "rejection", "DEMO-3": "acknowledgement",
                    "DEMO-4": "acknowledgement"}, got
     assert unplaced[0][0] == "job alert"
-    print("self-test passed (4 matched, 1 alert)")
+    ambiguous_tracker = [("DUP-1", "Acme", "Project Manager"),
+                         ("DUP-2", "Acme", "Project Manager")]
+    ambiguous_mail = {"from": "jobs@acme.com", "from_name": "Acme Careers",
+                      "subject": "Update on your Project Manager application"}
+    assert match(ambiguous_mail, ambiguous_tracker) is None
+    ambiguous_props, ambiguous_unplaced = run([ambiguous_mail], ambiguous_tracker)
+    assert not ambiguous_props and ambiguous_unplaced[0][2] == "no confident row"
+    print("self-test passed (4 matched, 1 alert, ambiguous duplicate left unplaced)")
 
 
 def main():

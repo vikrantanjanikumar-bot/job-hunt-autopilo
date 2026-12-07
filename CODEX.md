@@ -71,7 +71,7 @@ On macOS or Linux, use `.venv/bin/python` instead.
 
 ## Portable pipeline roles
 
-`pipeline/roles/` contains the tool-neutral briefs for the nine workflow roles. Codex should
+`pipeline/roles/` contains the tool-neutral briefs for the ten workflow roles. Codex should
 read the relevant brief before doing that stage. These Markdown briefs are the portable role
 definitions; `.claude/agents/` is Claude Code-specific and is intentionally not mirrored or
 edited by Codex. This repository does not define a Codex-local agent registry format.
@@ -82,6 +82,7 @@ edited by Codex. This repository does not define a Codex-local agent registry fo
 | Score fit | `pipeline/roles/fit-scorer.md` |
 | Tailor a résumé | `pipeline/roles/resume-tailor.md` |
 | Draft a cover letter | `pipeline/roles/cover-letter-writer.md` |
+| Review documents | `pipeline/roles/document-reviewer.md` |
 | Fill employer forms | `pipeline/roles/form-filler.md` |
 | Review an application | `pipeline/roles/application-reviewer.md` |
 | Monitor email | `pipeline/roles/email-monitor.md` |

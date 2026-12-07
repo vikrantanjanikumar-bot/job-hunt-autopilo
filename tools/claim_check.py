@@ -35,7 +35,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
 OUT = ROOT / "discovery" / "review"
-NEGATION = re.compile(r"\b(not|no|never|basic|learning|currently learning|working towards|without)\b", re.I)
 NUMBER = re.compile(r"(?<![A-Za-z])\d[\d,]*(?:\.\d+)?\+?%?")
 
 
@@ -87,6 +86,21 @@ def approved(sentence, corpus_text, corpus_items):
                if abs(len(c) - len(s)) <= max(12, len(s) // 5))
 
 
+def explicitly_not_held(sentence, term):
+    """Only accept a denial that syntactically refers to this credential/skill."""
+    t = re.escape(term)
+    patterns = (
+        rf"\b(?:do not|don't|does not|doesn't|did not|never)\s+(?:currently\s+)?"
+        rf"(?:hold|have|possess|own|carry)\s+(?:an?\s+)?{t}\b",
+        rf"\b(?:no|without)\s+(?:an?\s+)?{t}\b",
+        rf"\b(?:not|never)\s+{t}(?:[- ](?:certified|qualified|licensed|held))?\b",
+        rf"\b{t}\s+(?:is|are)\s+not\s+(?:held|owned|possessed|my\s+certification)\b",
+        rf"\b(?:basic|learning|currently learning|working towards|working toward)\s+(?:an?\s+)?{t}\b",
+        rf"\b{t}\s*\(\s*not held\s*\)",
+    )
+    return any(re.search(p, sentence, re.I) for p in patterns)
+
+
 def check(resume_text, letter_text, content, facts, not_held, name=""):
     corpus_items = [norm(s) for s in strings(content)]
     corpus_items += [norm(p) for s in strings(content) for p in sentences(s)]
@@ -108,10 +122,11 @@ def check(resume_text, letter_text, content, facts, not_held, name=""):
     for label, text in (("résumé", resume_text), ("letter", letter_text)):
         for s in sentences(text):
             for n in NUMBER.findall(s):
-                if n not in known_numbers and n.rstrip("+%") not in known_numbers and len(n.rstrip("+%")) > 1:
+                if n not in known_numbers and n.rstrip("+%") not in known_numbers:
                     flags.append(("number", f"{label}: {n} is not in the approved wording or facts", s))
             for term in not_held:
-                if re.search(r"(?<![A-Za-z])" + re.escape(term) + r"(?![A-Za-z])", s, re.I) and not NEGATION.search(s):
+                if (re.search(r"(?<![A-Za-z])" + re.escape(term) + r"(?![A-Za-z])", s, re.I)
+                        and not explicitly_not_held(s, term)):
                     flags.append(("not held", f"{label}: names '{term}' without saying it is not held", s))
     seen, unique = set(), []
     for f in flags:
@@ -148,6 +163,12 @@ def self_test():
     ok_letter = "I do not hold PMP; my scheduling is in MS Project, over 16 years."
     assert not [f for f in check(resume, ok_letter, content, facts, facts["not_held"])
                 if f[0] in ("number", "not held") and "letter" in f[1]]
+    separated_negation = "PMP is not required, but I am PMP certified."
+    assert any(f[0] == "not held" and "PMP certified" in f[2]
+               for f in check(resume, separated_negation, content, facts, facts["not_held"]))
+    one_digit = "I managed 7 projects."
+    assert any(f[0] == "number" and "7" in f[1]
+               for f in check(resume, one_digit, content, facts, [], "Asha Rao"))
     assert check("x", "", content, facts, [], "Asha Rao")[0][0] == "text layer"
     print("self-test passed (approved text, new wording, unknown number, not-held claim, honest negation, empty PDF)")
 

@@ -66,7 +66,7 @@ first queue.
 | Google Sheets connector | tracker | optional | `tracker.csv` |
 | Google Drive connector | run reports | optional | reports kept in the folder |
 | Indeed integration | search without a browser, only where the current account and Indeed explicitly permit it | optional | saved alerts and manual site search |
-| Skills `job-pipeline`, `daily-job-run`, `interview-prep`, `follow-up-and-outcomes` and the 9 bots in `.claude/agents` | the procedures and one bot per stage | required (ship with the repo) | `pipeline/STAGES.md` and `pipeline/roles/` read by hand |
+| Skills `job-pipeline`, `daily-job-run`, `interview-prep`, `follow-up-and-outcomes` and the 10 bots in `.claude/agents` | the procedures and one bot per stage | required (ship with the repo) | `pipeline/STAGES.md` and `pipeline/roles/` read by hand |
 | Built-in skills: chrome-browser, pdf/docx, google-workspace | browser work, reading old résumés, editing Sheets and Docs | optional | do those steps by hand; see "Skills and plugins" in `docs/SETUP.md` |
 | Scheduled tasks | permitted alerts/feeds and read-only funnel reports | optional | run by hand |
 
@@ -189,7 +189,7 @@ AGENTS.md                              entry point for Codex, Antigravity and ot
 CODEX.md                               Codex-only setup, environment and fallback notes
 .agent/                                Antigravity rules and workflow
 .claude/skills/                        job-pipeline, daily-job-run, interview-prep, follow-up-and-outcomes (thin wrappers)
-.claude/agents/                        the 9 bots (thin wrappers)
+.claude/agents/                        the 10 bots (thin wrappers)
 tools/discover.py                      search and de-duplicate (JobSpy)
 tools/ats_watch.py                     listed employers' published-job feeds (Greenhouse, Lever, Ashby)
 tools/mail_match.py                    place application mails on tracker rows by rule

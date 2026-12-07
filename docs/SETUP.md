@@ -84,8 +84,9 @@ contacts and live tracker data in private files.
 Reference docs: `docs/FIT_SCORING.md` (how the match score is built) and `docs/PORTAL_NOTES.md`
 (what each kind of portal does).
 
-The 9 bots in `pipeline/roles/`: application-reviewer, cover-letter-writer, email-monitor,
-fit-scorer, form-filler, job-hunter, outcome-analyst, profile-refresher, resume-tailor.
+The 10 bots in `pipeline/roles/`: application-reviewer, cover-letter-writer, document-reviewer,
+email-monitor, fit-scorer, form-filler, job-hunter, outcome-analyst, profile-refresher,
+resume-tailor.
 Check: type `/agents` and see them listed; ask "list your skills" and see the four above.
 
 **Install Anthropic's public skills.**
