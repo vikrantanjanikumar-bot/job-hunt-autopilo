@@ -11,3 +11,6 @@ tools/tracker_index.csv
 __pycache__/
 .venv/
 .claude/settings.local.json
+tools/form_facts.json
+tracker.csv
+reports/

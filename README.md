@@ -41,7 +41,7 @@ review and send; channel outcomes are measured with raw counts and cohort dates.
 |---|---|---|
 | Claude Code | `CLAUDE.md`, `.claude/skills/`, `.claude/agents/` | **supported** - built and used on a real search |
 | OpenAI Codex | `AGENTS.md`, `CODEX.md`, `pipeline/roles/` | supported; uses the portable role briefs and the shared Python tools, not Claude's skills or agents |
-| Google Antigravity | `AGENTS.md`, `.agent/rules/`, `.agent/workflows/job-pipeline.md` (run with `/job-pipeline`) | **experimental** - written, not yet run by the authors |
+| Google Antigravity | `AGENTS.md`, `GEMINI.md`, `ANTIGRAVITY.md`, `.agents/` (skills, 10 bots, safety hook plugin), `.agent/workflows/job-pipeline.md` (run with `/job-pipeline`) | **supported** - uses Antigravity subagents, built-in `browser` subagent, and shared Python tools |
 
 All three follow the same tool-neutral files: `pipeline/STAGES.md` (the stages and gates)
 and `pipeline/roles/` (one brief per bot). Claude Code loads `.claude/skills/` and `.claude/agents/`;
@@ -92,6 +92,16 @@ For browser form assistance, configure the dedicated `chrome-devtools` MCP serve
 regular Chrome session. File uploads are limited to its configured workspace. If that browser
 tool is unavailable, Codex prepares a fill sheet for you instead. Applications remain
 candidate-reviewed and candidate-submitted.
+
+## Antigravity setup
+
+Open this repository in Google Antigravity (Antigravity 2.0, Antigravity IDE, or `agy` CLI) and
+read `AGENTS.md`, `GEMINI.md`, `ANTIGRAVITY.md`, and `pipeline/STAGES.md`. Antigravity
+automatically loads `.agents/rules/`, 7 skills in `.agents/skills/`, all 10 bot definitions in
+`.agents/bots/` (referencing `pipeline/roles/`), the `/job-pipeline` workflow in `.agent/`, and
+the `.agents/plugins/job-hunt-autopilot/` `PreToolUse` submit/send safety hook. Browser steps
+use Antigravity's built-in `browser` subagent with upload PDFs staged in
+`<Artifact Directory Path>/browser_sandbox/uploads/`.
 
 ## What you need
 
@@ -207,8 +217,11 @@ pipeline/DAILY_RUN.md                  the daily run procedure
 pipeline/INTERVIEW_PREP.md             one-file interview pack
 pipeline/FOLLOW_UP.md                  outcomes, follow-up drafts, learning
 AGENTS.md                              entry point for Codex, Antigravity and other agents
+GEMINI.md                              Antigravity workspace rule pointing to AGENTS.md and ANTIGRAVITY.md
+ANTIGRAVITY.md                         Antigravity-only setup, subagent bots, browser sandbox, and hook notes
 CODEX.md                               Codex-only setup, environment and fallback notes
-.agent/                                Antigravity rules and workflow
+.agents/                               Antigravity rules, 7 skills, 10 bot briefs, and submit-guard plugin
+.agent/                                Antigravity rules and `/job-pipeline` slash workflow
 .claude/skills/                        job-pipeline, daily-job-run, interview-prep, follow-up-and-outcomes (thin wrappers)
 .claude/agents/                        the 10 bots (thin wrappers)
 tools/discover.py                      search and de-duplicate (JobSpy)
