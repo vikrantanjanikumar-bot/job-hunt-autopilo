@@ -11,6 +11,7 @@ a run. Otherwise use the employer's canonical
 posting or the text the candidate pastes.
 """
 import datetime as dt
+import argparse
 import json
 import re
 import sys
@@ -84,4 +85,10 @@ def main(ids):
 
 
 if __name__ == "__main__":
-    main([a for a in sys.argv[1:] if a.isdigit()])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ids", nargs="+", help="Numeric LinkedIn posting IDs (maximum 15)")
+    parsed = parser.parse_args()
+    invalid = [job_id for job_id in parsed.ids if not job_id.isdigit()]
+    if invalid:
+        parser.error("posting IDs must contain digits only")
+    main(parsed.ids)

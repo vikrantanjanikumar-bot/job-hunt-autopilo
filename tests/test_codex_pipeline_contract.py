@@ -61,6 +61,36 @@ class CodexPipelineContractTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("usage:", result.stdout.lower())
 
+    def test_form_helper_help_is_successful(self):
+        for script in ("answer_sheet.py", "review_check.py"):
+            with self.subTest(script=script):
+                result = subprocess.run(
+                    [sys.executable, "-I", str(ROOT / "tools" / script), "--help"],
+                    cwd=ROOT,
+                    text=True,
+                    capture_output=True,
+                    timeout=20,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("usage:", result.stdout.lower())
+
+    def test_linkedin_job_reader_help_has_no_file_side_effect(self):
+        output_dir = ROOT / "discovery"
+        before = {p.name: p.stat().st_mtime_ns for p in output_dir.glob("linkedin_jd_*.json")}
+        result = subprocess.run(
+            [sys.executable, "-I", str(ROOT / "tools" / "linkedin_jd.py"), "--help"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            timeout=20,
+            check=False,
+        )
+        after = {p.name: p.stat().st_mtime_ns for p in output_dir.glob("linkedin_jd_*.json")}
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("usage:", result.stdout.lower())
+        self.assertEqual(after, before, "--help must not create or rewrite discovery output")
+
 
 if __name__ == "__main__":
     unittest.main()

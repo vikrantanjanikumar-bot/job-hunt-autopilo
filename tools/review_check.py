@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import unicodedata
+import argparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -25,9 +26,11 @@ def norm(s):
 
 
 def main():
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    job, path = sys.argv[1], sys.argv[2]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('job', help='Job ID whose saved answer sheet should be checked')
+    parser.add_argument('review_page_text', help='Text copied from the portal review page')
+    args = parser.parse_args()
+    job, path = args.job, args.review_page_text
     with open(os.path.join(ROOT, 'discovery', 'answers', job + '.json'), encoding='utf-8') as fh:
         sheet = json.load(fh)
     with open(path, encoding='utf-8', errors='replace') as fh:

@@ -12,6 +12,7 @@ Every value comes from tools/form_facts.json; nothing is invented here.
 import json
 import os
 import sys
+import argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -19,19 +20,20 @@ PORTALS = ('workday', 'successfactors', 'oracle', 'eightfold', 'linkedin', 'boar
 
 
 def main():
-    args = sys.argv[1:]
-    abroad = '--abroad' in args
-    consent = '--consent' in args
-    url = ''
-    if '--url' in args:
-        i = args.index('--url')
-        url = args[i + 1]
-        del args[i:i + 2]
-    args = [a for a in args if not a.startswith('--')]
-    if len(args) < 5 or args[3] not in PORTALS:
-        sys.exit(__doc__)
-    job, employer, role, portal, resume = args[:5]
-    cover = args[5] if len(args) > 5 else ''
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('job', help='Job ID used for the answer-sheet filenames')
+    parser.add_argument('employer')
+    parser.add_argument('role')
+    parser.add_argument('portal', choices=PORTALS)
+    parser.add_argument('resume', help='Resume filename in uploads/')
+    parser.add_argument('cover', nargs='?', default='', help='Optional cover-letter filename in uploads/')
+    parser.add_argument('--abroad', action='store_true', help='Use the international salary field')
+    parser.add_argument('--consent', action='store_true', help='Record consent approved for this job')
+    parser.add_argument('--url', default='', help='Canonical application link')
+    parsed = parser.parse_args()
+    job, employer, role = parsed.job, parsed.employer, parsed.role
+    portal, resume, cover = parsed.portal, parsed.resume, parsed.cover
+    abroad, consent, url = parsed.abroad, parsed.consent, parsed.url
     for f in (resume, cover):
         if f and not os.path.isfile(os.path.join(ROOT, 'uploads', os.path.basename(f))):
             sys.exit('File not found in uploads: ' + f)
