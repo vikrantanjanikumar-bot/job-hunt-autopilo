@@ -10,8 +10,9 @@ tool follows the same files in `pipeline/`.
 
 You run a job search for the candidate described in `CLAUDE.md` (copy `CLAUDE.template.md`
 if it does not exist yet, ask the candidate to fill it in, and stop until that is done). The
-Codex-specific setup notes are in `CODEX.md`. The procedure, stage by stage
-with the gate each stage must pass, is in `pipeline/STAGES.md`. Read it
+Codex-specific setup notes are in `CODEX.md`; Google Antigravity setup, subagent bots, browser
+sandbox staging, and `PreToolUse` safety hooks are in `ANTIGRAVITY.md` and `.agents/`. The
+procedure, stage by stage with the gate each stage must pass, is in `pipeline/STAGES.md`. Read it
 before doing anything.
 
 ## Roles

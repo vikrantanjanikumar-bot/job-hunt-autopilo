@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "runtime": "google-antigravity",
+  "bots": [
+    {
+      "name": "job-hunter",
+      "stage": "1-2",
+      "role": "Job Discovery Hunter",
+      "model": "flash",
+      "enable_write_tools": true,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/job-hunter.md",
+      "shared_role": "pipeline/roles/job-hunter.md"
+    },
+    {
+      "name": "fit-scorer",
+      "stage": "4",
+      "role": "Job Fit Scorer",
+      "model": "flash",
+      "enable_write_tools": true,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/fit-scorer.md",
+      "shared_role": "pipeline/roles/fit-scorer.md"
+    },
+    {
+      "name": "resume-tailor",
+      "stage": "5a",
+      "role": "Resume Tailor Specialist",
+      "model": "flash",
+      "enable_write_tools": true,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/resume-tailor.md",
+      "shared_role": "pipeline/roles/resume-tailor.md"
+    },
+    {
+      "name": "cover-letter-writer",
+      "stage": "5b",
+      "role": "Cover Letter Writer",
+      "model": "flash",
+      "enable_write_tools": true,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/cover-letter-writer.md",
+      "shared_role": "pipeline/roles/cover-letter-writer.md"
+    },
+    {
+      "name": "document-reviewer",
+      "stage": "5c",
+      "role": "Application Document Reviewer",
+      "model": "flash",
+      "enable_write_tools": true,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/document-reviewer.md",
+      "shared_role": "pipeline/roles/document-reviewer.md"
+    },
+    {
+      "name": "form-filler",
+      "stage": "6",
+      "role": "Portal Form Filler",
+      "model": "flash",
+      "enable_write_tools": false,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": true,
+      "concurrency": 1,
+      "brief": ".agents/bots/form-filler.md",
+      "shared_role": "pipeline/roles/form-filler.md"
+    },
+    {
+      "name": "application-reviewer",
+      "stage": "7",
+      "role": "Application Form Reviewer",
+      "model": "flash",
+      "enable_write_tools": true,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/application-reviewer.md",
+      "shared_role": "pipeline/roles/application-reviewer.md"
+    },
+    {
+      "name": "email-monitor",
+      "stage": "9",
+      "role": "Application Email Monitor",
+      "model": "flash",
+      "enable_write_tools": true,
+      "enable_mcp_tools": true,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/email-monitor.md",
+      "shared_role": "pipeline/roles/email-monitor.md"
+    },
+    {
+      "name": "outcome-analyst",
+      "stage": "11",
+      "role": "Funnel Outcome Analyst",
+      "model": "flash",
+      "enable_write_tools": true,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/outcome-analyst.md",
+      "shared_role": "pipeline/roles/outcome-analyst.md"
+    },
+    {
+      "name": "profile-refresher",
+      "stage": "12",
+      "role": "Job Profile Refresher",
+      "model": "flash",
+      "enable_write_tools": false,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": true,
+      "concurrency": 1,
+      "brief": ".agents/bots/profile-refresher.md",
+      "shared_role": "pipeline/roles/profile-refresher.md"
+    }
+  ]
+}
