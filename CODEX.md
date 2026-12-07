@@ -25,13 +25,13 @@ This file is the Codex-specific entry point. Claude Code configuration remains u
 Use the repository virtual environment on Windows:
 
 ```powershell
-.\.venv\Scripts\python.exe -I tools\discover.py --help
+.\\.venv\\Scripts\\python.exe -I tools\\discover.py --help
 ```
 
 The documented packages are installed with:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install python-jobspy==1.4.1 reportlab pypdf requests beautifulsoup4
+.\\.venv\\Scripts\\python.exe -m pip install python-jobspy==1.4.1 reportlab pypdf requests beautifulsoup4
 ```
 
 On macOS or Linux, use `.venv/bin/python` instead.
@@ -97,3 +97,13 @@ use this Codex section and `docs/CODEX_ACCOUNT_SETUP.md` instead. Never use thos
 printing scripts in Codex. If the browser cannot securely save an account password, stop and ask
 the candidate to complete that step. Stop before e-signature or final submission. Profile refresh
 is on request unless the candidate explicitly asks for a scheduled review.
+
+## Private job-search data
+
+- Job leads, application histories, personal profile details, tailored résumés and cover letters
+  belong in local/private storage and must never be committed to this public repository.
+- Before publishing, inspect the staged file list and diff. Publish generic workflow code and
+  templates only; exclude `discovery/`, `tracker.csv`, `CLAUDE.md`, candidate documents,
+  run logs and job-specific lead reports.
+- Keep local lead reports in the candidate's private workspace. If a lead report is accidentally
+  committed, remove it from public branch history and verify it is absent from the default branch.
