@@ -13,8 +13,8 @@ This file is the Codex-specific entry point. Claude Code configuration remains u
   complete it, and stop before searching or applying.
 - Keep machine-readable form facts in `tools/form_facts.json` in sync with `CLAUDE.md`.
 - For account setup and email verification, follow [`docs/CODEX_ACCOUNT_SETUP.md`](docs/CODEX_ACCOUNT_SETUP.md).
-  This Codex-only procedure implements the candidate's request for email-verified account
-  creation where the connected Gmail tool exposes the verification value. If the connector
+  Create an employer-site account only for a specific job the candidate has approved and only
+  when the required authorization and safeguards in that guide are satisfied. If the connector
   redacts a one-time code, stop and ask the candidate to enter it directly in the open browser;
   do not try to reveal it through another route. Do not change Claude Code's shared rules.
 - For the product comparison that informed this workflow, see

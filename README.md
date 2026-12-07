@@ -1,18 +1,20 @@
 # Job hunt autopilot
 
-A working setup that lets an AI coding agent run a job search end to end. **Built first for
-[Claude Code](https://claude.com/claude-code); it includes a maintained Codex entry point and
-experimental Google Antigravity support.** What it does: find postings, score them against your profile, build a tailored résumé and cover
-letter, fill the employer's form, check it, submit, and watch your mailbox for replies.
+A shared job-search workflow for Claude Code and Codex, with experimental Google Antigravity
+support. It finds and screens postings, helps score fit, prepares a tailored résumé and cover
+letter, and prepares and reviews application forms. The candidate reviews and submits each
+application. Automated email monitoring needs a connected Gmail tool; otherwise replies can be
+reviewed manually. Browser steps depend on the app, configured tools and the site's rules.
 
-It was built and used on a real search. Everything personal has been removed; you add your
-own facts in two files.
+The first implementation was built and used with Claude Code. Codex has its own documented
+entry point and portable stage instructions. Everything personal has been removed; add your
+own facts in the setup files.
 
 ## The stages
 
 | # | Stage | Bot | What you get |
 |---|---|---|---|
-| 0 | Set up (once) | you + Claude | your facts file, résumé content, tracker sheet, search words |
+| 0 | Set up (once) | you + your agent | your facts file, résumé content, tracker sheet, search words |
 | 1 | Hunt | `job-hunter` | new postings from permitted sources, saved alerts and employer feeds |
 | 2 | Categorise | `job-hunter` | role family, region, seniority; noise dropped |
 | 3 | Log | main session | one row per posting in your tracker sheet |
@@ -38,47 +40,63 @@ review and send; channel outcomes are measured with raw counts and cohort dates.
 | Tool | What it reads | Status |
 |---|---|---|
 | Claude Code | `CLAUDE.md`, `.claude/skills/`, `.claude/agents/` | **supported** - built and used on a real search |
-| OpenAI Codex | `AGENTS.md`, `CODEX.md` | supported entry point; Codex notes are additive and do not change `.claude/` |
+| OpenAI Codex | `AGENTS.md`, `CODEX.md`, `pipeline/roles/` | supported; uses the portable role briefs and the shared Python tools, not Claude's skills or agents |
 | Google Antigravity | `AGENTS.md`, `.agent/rules/`, `.agent/workflows/job-pipeline.md` (run with `/job-pipeline`) | **experimental** - written, not yet run by the authors |
 
 All three follow the same tool-neutral files: `pipeline/STAGES.md` (the stages and gates)
-and `pipeline/roles/` (one brief per bot). The Python tools are the same for all three. Where a tool has no sub-agents, browser, sheet
+and `pipeline/roles/` (one brief per bot). Claude Code loads `.claude/skills/` and `.claude/agents/`;
+Codex reads `AGENTS.md`, `CODEX.md` and the relevant role brief, then runs the roles in order.
+The Python tools are shared. Where a tool has no sub-agents, browser, sheet
 or mail connector, `AGENTS.md` says what to do instead (play the roles in turn, write a fill
 sheet for the candidate, keep `tracker.csv`, paste replies). Reports and fixes from Codex and
 Antigravity users are welcome as issues.
 
 ## First run
 
-New here? Install Anthropic skills: `/plugin marketplace add anthropics/skills`. Then open the folder in your agent tool and say "start". On the first run the agent
-follows [`docs/ONBOARDING.md`](docs/ONBOARDING.md) and checks [`docs/SETUP.md`](docs/SETUP.md)
-(what to install). Nothing is applied for until you have approved your résumé wording and the
-first queue.
+New here? Open the repository folder in your agent tool and follow [`docs/ONBOARDING.md`](docs/ONBOARDING.md)
+and [`docs/SETUP.md`](docs/SETUP.md). Claude Code users may install Anthropic skills with
+`/plugin marketplace add anthropics/skills`; Codex users do not need that plugin and should
+start with `AGENTS.md` and `CODEX.md`. The first run guides you through the résumé, profile and
+search settings before any applications are prepared.
 
 ## Tools and connectors
 
 | Tool | Used for | Required or optional | Fallback |
 |---|---|---|---|
-| Claude Code (or Codex, Antigravity) | running the agent | required | none |
-| Browser/computer-use tool in the current agent app | user-visible browser assistance for forms and signed-in boards | optional; only use where the site allows it | you fill from the fill sheet |
+| Claude Code, Codex or Antigravity | running the agent | required | none |
+| Browser tool supported by your agent app | user-visible browser assistance for allowed forms and signed-in boards | optional; only use where the site allows it | you fill from the fill sheet |
 | Python 3.10+ with JobSpy and PDF libraries | scripted discovery, résumé and letter PDFs | required for local scripts; JobSpy discovery is experimental | manual saved alerts, employer careers pages and documented public feeds |
 | Firecrawl connector | reading careers sites and job pages | optional | browser reads the page |
 | Gmail connector | alerts, replies, follow-up drafts | optional | paste replies by hand |
 | Google Sheets connector | tracker | optional | `tracker.csv` |
 | Google Drive connector | run reports | optional | reports kept in the folder |
 | Indeed integration | search without a browser, only where the current account and Indeed explicitly permit it | optional | saved alerts and manual site search |
-| Skills `job-pipeline`, `daily-job-run`, `interview-prep`, `follow-up-and-outcomes` and the 10 bots in `.claude/agents` | the procedures and one bot per stage | required (ship with the repo) | `pipeline/STAGES.md` and `pipeline/roles/` read by hand |
-| Built-in skills: chrome-browser, pdf/docx, google-workspace | browser work, reading old résumés, editing Sheets and Docs | optional | do those steps by hand; see "Skills and plugins" in `docs/SETUP.md` |
+| Claude project skills and agents in `.claude/` | Claude Code procedures and role bots | required for Claude Code; included in the repo | — |
+| `pipeline/STAGES.md` and `pipeline/roles/` | shared procedure and portable role briefs used by Codex and other agents | included; no Anthropic plugin required for Codex | read them directly |
+| App-specific browser, PDF or workspace skills | tasks supported by that agent app | optional; availability differs by app | use the shared scripts or do the step manually |
 | Scheduled tasks | permitted alerts/feeds and read-only funnel reports | optional | run by hand |
 
 ## Source permissions and improvements
 
 Before running discovery or browser steps, read [`docs/PIPELINE_IMPROVEMENTS.md`](docs/PIPELINE_IMPROVEMENTS.md). It compares the workflow with current platform rules, documents lower-friction employer job feeds and country-specific eligibility checks, and ranks evidence-backed improvements. A scraper returning results is not permission to automate that source. Current LinkedIn and Indeed terms restrict unauthorized automation; use saved alerts and candidate-controlled site workflows unless the platform has expressly authorized the exact integration. The one exception is LinkedIn guest search, **on by default** (the repository owner's choice); it breaches LinkedIn's terms, so set `"linkedin_guest_search": "off"` if you do not accept that risk (`docs/LINKEDIN.md`).
 
+## Codex setup
+
+Open this repository in Codex and read `AGENTS.md`, `CODEX.md` and `pipeline/STAGES.md`.
+Codex uses `pipeline/roles/` as portable role instructions; it does not load Claude's
+`.claude/agents/` or Anthropic plugin skills. Set up the Python environment and optional
+Gmail/Sheets connectors as described in [`docs/SETUP.md`](docs/SETUP.md).
+
+For browser form assistance, configure the dedicated `chrome-devtools` MCP server described in
+`CODEX.md`. It uses its own Codex-managed Chrome profile and does not control Claude's or your
+regular Chrome session. File uploads are limited to its configured workspace. If that browser
+tool is unavailable, Codex prepares a fill sheet for you instead. Applications remain
+candidate-reviewed and candidate-submitted.
+
 ## What you need
 
-- One agent tool: Claude Code, Codex Desktop, or Antigravity. Use the browser control available
-  in that app for allowed, candidate-visible form assistance; otherwise create a fill sheet and
-  let the candidate continue manually.
+- One agent tool: Claude Code, Codex Desktop, or Antigravity. Browser support differs by app;
+  use only an available, permitted tool, otherwise create a fill sheet and enter the form yourself.
 - Python 3.10+ and: `pip install python-jobspy==1.4.1 reportlab pypdf requests beautifulsoup4`. JobSpy is an experimental source adapter: run it only for sources and access methods allowed by their current terms. Manual discovery is a supported fallback.
 - Connectors, if you want stages 3 and 9 automated: Google Sheets and Gmail (or do those by hand).
 - Windows fonts Tahoma are used by the PDF builders; change the two font lines in
@@ -86,7 +104,7 @@ Before running discovery or browser steps, read [`docs/PIPELINE_IMPROVEMENTS.md`
 
 ## Set up (stage 0)
 
-1. For Codex, read `CODEX.md` first. Copy `CLAUDE.template.md` to `CLAUDE.md` and fill in your facts and rules; this shared facts file keeps the pipeline scripts compatible with Claude Code.
+1. For Codex, read `AGENTS.md` and `CODEX.md` first. Copy `CLAUDE.template.md` to `CLAUDE.md` and fill in your facts and rules; this shared facts file keeps the pipeline scripts compatible with Claude Code.
 2. Copy `tools/resume_content.example.json` to `tools/resume_content.json` and write your
    résumé there: up to three variants (headline, profile, skills) over one shared history.
    Build them: `python -I tools/resume.py tools/resume_content.json uploads _<date>` — each

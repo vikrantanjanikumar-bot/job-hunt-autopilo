@@ -1,9 +1,9 @@
 # Codex account creation and email verification
 
-This is a Codex-only exception to the shared manual account-creation rule. The candidate has
-requested that Codex create and verify accounts needed for candidate-approved job applications
-using the connected email account. It does not authorize account creation on unrelated services,
-bulk registrations, or changing Claude Code's behavior.
+This is the Codex procedure for employer-site accounts. Account creation is never implied by
+having a Gmail connector: it requires the candidate's approval of the specific job and must meet
+the safeguards below. It does not authorize account creation on unrelated services, bulk
+registrations, or changing Claude Code's behavior.
 
 ## When to create an account
 

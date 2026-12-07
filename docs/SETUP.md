@@ -8,17 +8,26 @@ tells you what is missing. Install what is missing, then say "done" and it check
 ### Codex
 
 Open the repository in Codex. It follows `AGENTS.md`; read `CODEX.md` for the Codex-specific
-Python command and fallbacks. Claude Code continues to use `CLAUDE.md` and `.claude/` exactly as
-before.
+Python command, browser MCP setup and fallbacks. Codex uses `pipeline/roles/` and does not need
+Anthropic's Claude Code plugin or `pipeline/roles/`. Claude Code continues to use `CLAUDE.md`
+and `.claude/` exactly as before.
+
+For browser assistance, use the dedicated `chrome-devtools` MCP server in its Codex-managed
+Chrome profile, as described in `CODEX.md`. It does not attach to the user's regular Chrome or
+Claude's Chrome session. Configure a narrow upload workspace for application documents. If the
+MCP server is unavailable, create a fill sheet and let the candidate complete the form manually;
+do not fall back to desktop control.
+
+### Claude Code
 
 - **Claude Code** desktop app (or the CLI). Check: open this folder in it and ask "what is in
   this folder?".
 - **Claude in Chrome** is Claude-specific. If using it, sign in with the same account as
   Claude Code and check that the agent can list tabs. Keep the relevant tab group open during
   authorized browser work; the extension may need signing in again after a browser restart.
-- **Codex Desktop** can use its available computer-use/browser tools when enabled. Check that
-  the agent can see the intended app or tab. If it cannot, use a manual checklist and enter or
-  submit the form yourself. Do not install Claude's browser extension for Codex.
+- **Codex browser access** uses the configured `chrome-devtools` MCP server in its separate
+  profile. Check the setup in `CODEX.md`; it does not inherit sign-ins from your regular Chrome.
+  Do not install Claude's browser extension for Codex or use desktop control as a fallback.
 
 ## 2. Python
 
