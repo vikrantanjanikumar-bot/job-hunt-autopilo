@@ -60,12 +60,15 @@ python -I tools/discover.py
 
 ## 4. Rank
 
-- Read each posting from the top of the shortlist, score it (`docs/FIT_SCORING.md`), choose
+- Fetch each posting with `tools/fetch_posting.py` (or take the candidate's pasted text) and run
+  `tools/posting_guard.py` on it; report any ⚠ verdict to the candidate.
+- Read each cleaned posting from the top of the shortlist, score it (`docs/FIT_SCORING.md`), choose
   the résumé variant and add a tracker row for every posting above the threshold.
 - Build the apply queue: deadlines first, then priority locations, then freshest.
 
 ## 5. Apply (unless paused)
 
+- Tailored résumé and letter only after `document-reviewer` returns PASS (`tools/claim_check.py`).
 - Read the portal's section of `docs/PORTAL_NOTES.md` first.
 - Use candidate-controlled application flows. Do not automate LinkedIn or Indeed actions,
   including Easy Apply, absent exact platform authorization. Prepare answers and documents for
