@@ -159,20 +159,15 @@ Some things never change, whatever the settings:
 
 ## 6. Scheduler (optional)
 
-In the desktop app, open **Scheduled** and add tasks. Scheduled tasks:
+For setup steps, safe prompt text, source limits and the first-run review, see
+[DAILY_SCHEDULE.md](DAILY_SCHEDULE.md). Create a local daily discovery task from the desktop
+app's **Scheduled** panel. Choose the time and time zone there; run it once manually and review
+its access and output before relying on recurrence. A cloud schedule cannot use local files or
+inherit a signed-in local browser session.
 
-- run only while the app is open;
-- run on your computer, because they need your signed-in browser;
-- may ask for tool approvals on the first run. Press **Run now** once and approve, so later
-  runs go through.
-
-**Task 1 (optional): daily read-only run.** Every day at a time you choose.
-
-```
-Follow the job-pipeline skill. Check alert emails, permitted documented employer feeds,
-score and deduplicate new postings, and check mail for replies. Do not automate restricted
-job-board access or fill forms. Write the queue to RUN_STATE.md and stop.
-```
+Keep scheduled work to read-only alert review, permitted public-feed discovery, deduplication,
+scoring and a local shortlist. Do not schedule account creation, consent, form filling, email
+sending or final application submission.
 
 Profile and résumé changes are candidate-controlled and should be made only when information
 is outdated and the site's current rules permit that access method. Do not schedule activity-only

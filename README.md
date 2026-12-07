@@ -149,8 +149,11 @@ Forms are the expensive stage. These rules came from runs that were cut off by a
 
 ## Scheduled upkeep
 
-Scheduled tasks can check permitted alert emails and public employer feeds (Claude Code
-desktop: Scheduled tasks; they run while the app is open, in the candidate's own browser):
+Scheduled tasks can check permitted alerts and documented public employer feeds. Configure a
+discovery-only daily run in Codex or Claude Code desktop, following
+[docs/DAILY_SCHEDULE.md](docs/DAILY_SCHEDULE.md). Source links and automation limits are in
+[docs/JOB_SEARCH_SOURCES.md](docs/JOB_SEARCH_SOURCES.md). A scheduled run builds a review queue;
+it does not create accounts or submit applications.
 
 | Task | When | What |
 |---|---|---|
