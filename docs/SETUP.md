@@ -8,9 +8,9 @@ tells you what is missing. Install what is missing, then say "done" and it check
 ### Codex
 
 Open the repository in Codex. It follows `AGENTS.md`; read `CODEX.md` for the Codex-specific
-Python command, browser MCP setup and fallbacks. Codex uses `pipeline/roles/` and does not need
-Anthropic's Claude Code plugin or `pipeline/roles/`. Claude Code continues to use `CLAUDE.md`
-and `.claude/` exactly as before.
+Python command, browser MCP setup and fallbacks. Codex uses the portable role briefs and does not
+need Anthropic's Claude Code plugin or Claude-specific agent files. Claude Code continues to use
+`CLAUDE.md` and `.claude/` exactly as before.
 
 For browser assistance, use the dedicated `chrome-devtools` MCP server in its Codex-managed
 Chrome profile, as described in `CODEX.md`. It does not attach to the user's regular Chrome or

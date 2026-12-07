@@ -26,6 +26,13 @@ ROLE_NAMES = (
 
 
 class CodexPipelineContractTests(unittest.TestCase):
+    def test_readme_separates_codex_from_claude_setup(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8").lower()
+        self.assertIn("## codex setup", readme)
+        self.assertIn("codex users do not need that plugin", readme)
+        self.assertIn("dedicated `chrome-devtools` mcp server", readme)
+        self.assertIn("does not control claude's or your", readme)
+
     def test_claim_checker_keeps_negation_scoped_to_the_claim(self):
         content = {"name": "Candidate", "profile": "Project manager with approved experience."}
         facts = {"not_held": ["PMP"]}
