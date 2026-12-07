@@ -39,6 +39,13 @@ class CodexPipelineContractTests(unittest.TestCase):
         self.assertIn("verify_link.py", codex)
         self.assertIn("stop before e-signature or final submission", codex)
 
+    def test_codex_browser_uploads_use_a_narrow_workspace(self):
+        codex = (ROOT / "CODEX.md").read_text(encoding="utf-8").lower()
+        self.assertIn("configured filesystem workspace", codex)
+        self.assertIn("--workspace", codex)
+        self.assertIn("single-quoted literal string", codex)
+        self.assertIn("verify an upload from that folder", codex)
+
     def test_resume_and_cover_letter_help_do_not_require_private_profile(self):
         scripts = ("tailor_resume.py", "cover_letter.py")
         for script in scripts:

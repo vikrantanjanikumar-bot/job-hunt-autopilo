@@ -62,6 +62,12 @@ On macOS or Linux, use `.venv/bin/python` instead.
 - Use scheduled tasks for discovery, alerts and reports only when their local files and tools are
   available. Local desktop runs need the app available; the Codex Chrome profile does not inherit
   sign-ins from the user's regular Chrome. Keep application steps attended and candidate-controlled.
+- Chrome DevTools MCP file uploads can read only from its configured filesystem workspace. Stage
+  only the intended application documents in a dedicated folder and configure that folder with
+  `--workspace`; do not grant the MCP access to the whole Desktop, OneDrive, or home directory.
+  In Windows TOML arrays, write the workspace argument as a single-quoted literal string so
+  backslashes in the path are not parsed as escapes. Restart or retry the MCP server after
+  changing its config, then verify an upload from that folder before applying.
 
 ## Portable pipeline roles
 
