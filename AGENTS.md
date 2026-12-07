@@ -32,6 +32,7 @@ For source permissions, current job-discovery options and their evidence, read
 
 ```
 python -I tools/discover.py --hours 48
+python -I tools/screen_jobs.py            # reading order only; not a fit score or decision to skip
 python -I tools/ats_watch.py            # Greenhouse / Lever / Ashby feeds of listed employers
 python -I tools/discover.py --extra-only --extra discovery/extra_watch_<date>.json
 python -I tools/mail_match.py discovery/mail_raw_<date>.json

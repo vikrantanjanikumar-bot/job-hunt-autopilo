@@ -34,6 +34,7 @@ routine. Keep live tracker rows and contacts private.
 
 ```
 python -I tools\discover.py --hours 48                      # stages 1-2
+python -I tools\screen_jobs.py                            # stage 2, JD reading order only
 python -I tools\ats_watch.py                                # stage 1, listed employers' Greenhouse/Lever/Ashby feeds
 python -I tools\discover.py --extra-only --extra discovery\extra_watch_<date>.json
 python -I tools\portal_vault.py new <host> --email <own>    # stage 6, only under docs/ACCOUNTS.md

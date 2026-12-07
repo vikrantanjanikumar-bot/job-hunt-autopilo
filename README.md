@@ -191,6 +191,7 @@ CODEX.md                               Codex-only setup, environment and fallbac
 .claude/skills/                        job-pipeline, daily-job-run, interview-prep, follow-up-and-outcomes (thin wrappers)
 .claude/agents/                        the 10 bots (thin wrappers)
 tools/discover.py                      search and de-duplicate (JobSpy)
+tools/screen_jobs.py                   order new descriptions for reading; not a fit score
 tools/ats_watch.py                     listed employers' published-job feeds (Greenhouse, Lever, Ashby)
 tools/mail_match.py                    place application mails on tracker rows by rule
 tools/portal_vault.py                  unique career-site passwords in a local vault (docs/ACCOUNTS.md)
