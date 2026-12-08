@@ -134,11 +134,37 @@ class AntigravityPipelineContractTests(unittest.TestCase):
         })
         self.assertEqual(safe_cmd, {})
 
+        risky_cdp_enter = guard_submit.evaluate({
+            "toolCall": {
+                "name": "call_mcp_tool",
+                "args": {
+                    "ServerName": "chrome-devtools",
+                    "ToolName": "press_key",
+                    "Arguments": {"pageId": 1, "key": "Enter"},
+                },
+            }
+        })
+        self.assertEqual(risky_cdp_enter.get("decision"), "force_ask")
+
+        safe_cdp_upload = guard_submit.evaluate({
+            "toolCall": {
+                "name": "call_mcp_tool",
+                "args": {
+                    "ServerName": "chrome-devtools",
+                    "ToolName": "upload_file",
+                    "Arguments": {"pageId": 1, "uid": "24_3", "filePath": "uploads/resume.pdf"},
+                },
+            }
+        })
+        self.assertEqual(safe_cdp_upload, {})
+
     def test_antigravity_browser_sandbox_upload_instructions_and_readme_present(self):
         ag = (ROOT / "ANTIGRAVITY.md").read_text(encoding="utf-8")
         self.assertIn("browser_sandbox/uploads/", ag)
         self.assertIn("BROWSER_HOST_FACTS", ag)
         self.assertIn("send_message", ag)
+        self.assertIn("chrome-devtools", ag)
+        self.assertIn("--workspace", ag)
         readme = (ROOT / "README.md").read_text(encoding="utf-8").lower()
         self.assertIn("## antigravity setup", readme)
 

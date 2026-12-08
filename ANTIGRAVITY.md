@@ -14,6 +14,37 @@ remain untouched and continue to share `tools/`, `tests/`, `pipeline/`, and `doc
   `CLAUDE.md`, follow `docs/ONBOARDING.md`, and stop before searching or applying.
 - Keep machine-readable form facts in `tools/form_facts.json` in sync with `CLAUDE.md`.
 
+## First-time Antigravity quick setup
+
+Run these steps once on a clean checkout so discovery, PDF builds, ATS file uploads, and email
+verification work out of the box:
+
+1. **Facts & rules (`CLAUDE.md` + `tools/form_facts.json`):** Copy `CLAUDE.template.md` and the
+   `*.example.json` files in `tools/`, then run onboarding (`docs/ONBOARDING.md`).
+2. **Python venv:** Set up `.venv` (or a folder outside cloud sync) as shown below and verify
+   `tools\discover.py --help`.
+3. **Marketplace plugins (recommended):** Install **Gmail**, **Google Drive**, and
+   **Google Sheets** from Antigravity's Agent Marketplace if you want automated tracker updates,
+   Stage 9 reply checks, and automated employer email verification (`tools/verify_link.py`).
+4. **`chrome-devtools` MCP for protected ATS file uploads (recommended):** Install Node.js LTS
+   (`winget install OpenJS.NodeJS.LTS` on Windows, or Homebrew/nvm on macOS/Linux), add the server
+   below to your Antigravity `mcp_config.json`, and restart Antigravity once:
+
+   ```json
+   "chrome-devtools": {
+     "command": "npx",
+     "args": [
+       "-y",
+       "chrome-devtools-mcp@latest",
+       "--workspace",
+       "<PATH_TO_REPO>/uploads"
+     ]
+   }
+   ```
+
+   Scoping `--workspace` to `<PATH_TO_REPO>/uploads` lets `upload_file` attach tailored résumé and
+   cover letter PDFs directly on portals where the built-in browser sandbox blocks uploads.
+
 ## Python environment
 
 Use the repository virtual environment on Windows (or a `.venv` outside cloud-synced folders):
@@ -38,33 +69,47 @@ All 10 bots are registered in `.agents/bots/bots_manifest.json` with Antigravity
 | 5a Tailor résumé | `resume-tailor` | `invoke_subagent` (`EnableWriteTools: true`) | `flash` |
 | 5b Write cover letter | `cover-letter-writer` | `invoke_subagent` (`EnableWriteTools: true`) | `flash` |
 | 5c Review documents | `document-reviewer` | `invoke_subagent` (`EnableWriteTools: true`, writes `_docs.md` only) | `flash` |
-| 6 Fill employer form | `form-filler` | Built-in `browser` subagent (`Model: "flash"`, **one at a time**) | `flash` / `inherit` |
+| 6 Fill employer form | `form-filler` | Built-in `browser` subagent or `chrome-devtools` MCP (**one at a time**) | `flash` / `inherit` |
 | 7 Review application | `application-reviewer` | `invoke_subagent` + `tools/review_check.py` | `flash` |
 | 9 Monitor email | `email-monitor` | `invoke_subagent` (`EnableMCPTools: true` if Gmail connected) | `flash` |
 | 11 Outcome analysis | `outcome-analyst` | `invoke_subagent` (writes `outcomes_<date>.md`) | `flash` |
 | 12 Profile review | `profile-refresher` | On request only (`browser` subagent where permitted) | `flash` |
 
-## Antigravity Browser Subagent (Stages 6–7 & 12)
+## Antigravity Browser Subagent & `chrome-devtools` MCP (Stages 6–7 & 12)
 
-Antigravity includes a built-in **`browser`** subagent (`TypeName: "browser"`):
+Antigravity includes a built-in **`browser`** subagent (`TypeName: "browser"`), and can also use a
+configured **`chrome-devtools`** MCP server scoped to `uploads/`:
 
-1. **One browser worker at a time.** Never launch parallel browser subagents on application forms.
-2. **File uploads via `browser_sandbox/uploads/`.** The `browser` subagent cannot read arbitrary
-   workspace paths. Before invoking `browser`, copy the exact approved PDF(s) into:
-   `<Artifact Directory Path>/browser_sandbox/uploads/<filename>.pdf`
-   and pass only the bare `<filename>.pdf` for file-upload steps (`setInputFiles`). Copy any
-   answer sheet the browser subagent must read via `read_file` into
-   `<Artifact Directory Path>/browser_sandbox/references/<filename>`.
-3. **Human-only pauses.** Instruct the `browser` subagent to pause and report whenever it reaches:
-   - Account sign-in or password entry (unless creating a career-site account explicitly allowed
-     by `CLAUDE.md` and `docs/ACCOUNTS.md`)
+1. **One browser worker at a time.** Never launch parallel browser sessions on application forms.
+2. **File uploads via `browser_sandbox/uploads/` (built-in `browser`) or `--workspace` (`chrome-devtools`):**
+   - When using the built-in `browser` subagent, copy the exact approved PDF(s) into:
+     `<Artifact Directory Path>/browser_sandbox/uploads/<filename>.pdf`
+     and pass only the bare `<filename>.pdf` for file-upload steps (`setInputFiles`). Copy any
+     answer sheet the browser subagent must read via `read_file` into
+     `<Artifact Directory Path>/browser_sandbox/references/<filename>`.
+   - On authenticated ATS portals (such as SAP SuccessFactors, Workday, or Taleo), the built-in
+     `browser` sandbox may block file uploads on protected origins (`NAVIGATION_NEEDS_PERMISSION`).
+     When that happens, switch that tab to the configured **`chrome-devtools` MCP** server (with
+     `--workspace` pointed strictly at `<PATH_TO_REPO>/uploads`) and use `upload_file` rather
+     than asking the candidate to upload files manually.
+3. **Avoid `"Sign in with Google"` in automated browsers.** Google OAuth blocks CDP/automated
+   browsers (`"This browser or app may not be secure"`). When `Career-site accounts: ALLOWED` is set
+   in `CLAUDE.md` (`docs/ACCOUNTS.md`), create or sign in with an **employer email + password**
+   (`tools/portal_vault.py` + `tools/verify_link.py` + `gmail` CLI). Otherwise let the candidate
+   sign in directly via **LinkedIn** or email/password in the browser window.
+4. **Audit auto-parsed skills before saving.** After uploading a résumé on ATS portals (especially
+   SuccessFactors), expand `Skills`, remove any parser-invented or unverified skill chips, and clear
+   the skill-search box before clicking `Save`.
+5. **Human-only pauses.** Pause and report whenever a form reaches:
+   - Existing candidate sign-in when `Career-site accounts` is not allowed
    - SMS / phone OTP, CAPTCHA, or bot verification
-   - Typed e-signature or final **Submit** button
-   When the candidate completes the login or OTP in the browser pane, resume the **same** browser
-   tab by calling `send_message` with that browser subagent's `conversationId`.
-4. **Verify against `BROWSER_HOST_FACTS`.** Always verify visited origins, blocks, and screenshot
-   evidence against the host-emitted `BROWSER_HOST_FACTS` message.
-5. **Fallback if browser is unavailable or blocked.** Never use desktop control or bypass
+   - Typed e-signature or final **Apply / Submit** button (unless explicit consent/submit rules allow)
+   When the candidate completes login or OTP in the browser pane, resume the **same** browser tab
+   by calling `send_message` with that browser subagent's `conversationId`.
+6. **Verify against `BROWSER_HOST_FACTS`.** Always verify visited origins, blocks, and screenshot
+   evidence against the host-emitted `BROWSER_HOST_FACTS` message when using the `browser`
+   subagent (or inspect live `take_snapshot` / `evaluate_script` output when using `chrome-devtools`).
+7. **Fallback if browser is unavailable or blocked.** Never use desktop control or bypass
    blocks. Write `discovery/fill_sheet_<JobID>.md` with every form field and exact value from
    `discovery/answers/<JobID>.md`, and let the candidate fill and submit manually.
 
@@ -80,8 +125,12 @@ The bundled workspace plugin registers a `PreToolUse` hook in
 
 ## Plugins, Connectors, and Fallbacks
 
-- **Gmail / Google Sheets:** Install from Antigravity's Agent Marketplace (or configure in
-  `mcp_config.json`) if you want automated stage 3/8 tracker updates and stage 9 inbox reading.
+- **Gmail / Google Drive / Google Sheets:** Install from Antigravity's Agent Marketplace (or
+  configure in `mcp_config.json`) if you want automated stage 3/8 tracker updates, stage 6 email
+  verification (`tools/verify_link.py`), and stage 9 inbox reading.
+  - On Windows PowerShell with the `gmail` plugin CLI, run bare commands such as
+    `gmail readonly search "<query>" --max 5` and `gmail readonly get <id>` directly without
+    piping to POSIX tools (`grep`, `awk`).
   - Without Google Sheets: keep `tracker.csv` in the repository root with columns from
     `pipeline/TRACKER_FIELDS.md`.
   - Without Gmail: paste or export replies into `discovery/mail_raw_<date>.json` and run
