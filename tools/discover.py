@@ -5,8 +5,10 @@ Run with the JobSpy environment (outside OneDrive):
 
 Options:
     --hours N         look back N hours (default: hours_old in discover_config.json)
-    --sites a,b       only these sites (indeed, naukri, linkedin)
+    --sites a,b       only these sites (indeed, naukri, linkedin, glassdoor)
     --max-searches N  stop after N searches (for a quick test)
+    --limit N         max postings in markdown shortlist and seen update (default: shortlist_size)
+    --jooble          also run jooble_searches using JOOBLE_API_KEY env var (optional licensed API)
     --all             list postings already shown in an earlier shortlist too
 
 What it does: runs the searches in tools\\discover_config.json through JobSpy, drops
@@ -33,8 +35,12 @@ import datetime as dt
 import difflib
 import json
 import logging
+import os
 import re
+import ssl
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -201,10 +207,130 @@ def score(title, company, location, description, posted, cfg, today):
     if words:
         pts += min(12, 3 * len(words))
         reasons.append("domain: " + ", ".join(words[:3]))
+    elif not description.strip():
+        # Keep description-less boards (e.g. Naukri/LinkedIn) competitive with Indeed snippets.
+        pts += 4
+        reasons.append("no-desc neutral")
     if posted:
         age = (today - posted).days
         pts += 8 if age <= 1 else 5 if age <= 3 else 2 if age <= 7 else 0
     return max(0, min(100, pts)), "; ".join(reasons)
+
+
+def _to_float(val):
+    try:
+        text = clean(val)
+        return float(text) if text else None
+    except ValueError:
+        return None
+
+
+def _annual_inr(min_amt, max_amt, currency, interval):
+    """Return annualized upper-bound INR integer when clearly INR/yearly/monthly, else None."""
+    top = max_amt if max_amt is not None else min_amt
+    if top is None or top <= 0:
+        return None
+    cur = (currency or "").strip().upper()
+    if cur not in ("", "INR", "RS", "RS."):
+        return None
+    iv = (interval or "yearly").strip().lower()
+    if "month" in iv:
+        top *= 12
+    elif "week" in iv:
+        top *= 52
+    elif "hour" in iv:
+        top *= 2000
+    elif "year" not in iv and "ann" not in iv and iv != "":
+        return None
+    # Guard against lakh shorthand (e.g. 12 -> 12 LPA) only when explicitly tiny? No, leave raw >= 100000.
+    return int(round(top)) if top >= 100000 else None
+
+
+def format_salary(min_amt, max_amt, currency, interval):
+    if min_amt is None and max_amt is None:
+        return ""
+    lo = str(int(min_amt)) if min_amt is not None and min_amt == int(min_amt) else (str(min_amt) if min_amt is not None else "")
+    hi = str(int(max_amt)) if max_amt is not None and max_amt == int(max_amt) else (str(max_amt) if max_amt is not None else "")
+    span = f"{lo}-{hi}" if lo and hi and lo != hi else (lo or hi)
+    parts = [span]
+    if currency:
+        parts.append(currency)
+    if interval:
+        parts.append(interval)
+    return " ".join(parts).strip()
+
+
+def extract_jobspy_row(r, site, search_label, posted):
+    min_amt = _to_float(r.get("min_amount"))
+    max_amt = _to_float(r.get("max_amount"))
+    currency = clean(r.get("currency"))
+    interval = clean(r.get("interval"))
+    return dict(
+        site=site,
+        url=clean(r.get("job_url")),
+        direct_url=clean(r.get("job_url_direct")),
+        title=clean(r.get("title")),
+        company=clean(r.get("company")),
+        location=clean(r.get("location")),
+        industry=clean(r.get("company_industry")),
+        salary=format_salary(min_amt, max_amt, currency, interval),
+        max_annual_inr=_annual_inr(min_amt, max_amt, currency, interval),
+        description=clean(r.get("description")),
+        posted=posted,
+        search=search_label,
+    )
+
+
+def parse_jooble(data, search_label, today):
+    """Parse Jooble REST API JSON response into normalized discover.py rows."""
+    out = []
+    for item in (data or {}).get("jobs", []):
+        if not isinstance(item, dict):
+            continue
+        url = clean(item.get("link"))
+        if not url:
+            continue
+        out.append(dict(
+            site="jooble",
+            url=url,
+            direct_url="",
+            title=clean(item.get("title")),
+            company=clean(item.get("company")),
+            location=clean(item.get("location")),
+            industry="",
+            salary=clean(item.get("salary")),
+            max_annual_inr=None,
+            description=clean(item.get("snippet")),
+            posted=parse_posted(clean(item.get("updated")), today),
+            search=search_label,
+        ))
+    return out
+
+
+def fetch_jooble(searches, api_key, today, pause_seconds=2):
+    """Query Jooble REST API for configured jooble_searches (100 req/day/key documented limit)."""
+    rows, errs = [], []
+    ctx = ssl.create_default_context()
+    for s in searches:
+        term = clean(s.get("term"))
+        loc = clean(s.get("location"))
+        host = clean(s.get("host")) or "jooble.org"
+        if not term:
+            continue
+        req = urllib.request.Request(
+            f"https://{host}/api/{api_key}",
+            data=json.dumps({"keywords": term, "location": loc}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "job-hunt-autopilot/1.0"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20, context=ctx) as resp:
+                data = json.loads(resp.read().decode("utf-8", "replace"))
+            rows.extend(parse_jooble(data, f"jooble: {term} / {loc}", today))
+        except (urllib.error.URLError, ValueError) as exc:
+            errs.append(f"jooble: '{term}' / {loc}: {exc}")
+        time.sleep(max(1, int(pause_seconds or 1)))
+    return rows, errs
 
 
 def main():
@@ -212,6 +338,10 @@ def main():
     ap.add_argument("--hours", type=int)
     ap.add_argument("--sites", default="")
     ap.add_argument("--max-searches", type=int, default=0)
+    ap.add_argument("--limit", type=int, default=0,
+                    help="max rows in shortlist_<date>.md and seen.json (default: shortlist_size)")
+    ap.add_argument("--jooble", action="store_true",
+                    help="also query jooble_searches using JOOBLE_API_KEY env var")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--extra", action="append", default=[],
                     help="JSON list of postings read by Firecrawl (Foundit, NaukriGulf); "
@@ -221,8 +351,8 @@ def main():
                     help="also run international_searches (Nordics, Netherlands, Switzerland, ...)")
     args = ap.parse_args()
 
-    import pandas as pd
     from jobspy import scrape_jobs
+    import pandas as pd
 
     config_path = TOOLS / "discover_config.json"
     if not config_path.exists():
@@ -286,11 +416,24 @@ def main():
             url = clean(r.get("job_url"))
             if url and url not in found:
                 posted = pd.to_datetime(r.get("date_posted"), errors="coerce")
-                found[url] = dict(
-                    site=site, url=url, title=clean(r.get("title")), company=clean(r.get("company")),
-                    location=clean(r.get("location")), description=clean(r.get("description")),
-                    posted=None if pd.isna(posted) else posted.date(), search=f"{s['term']} / {s['location']}")
+                found[url] = extract_jobspy_row(
+                    r, site, f"{s['term']} / {s['location']}",
+                    None if pd.isna(posted) else posted.date(),
+                )
         time.sleep(cfg["pause_seconds"])
+
+    if args.jooble and not args.extra_only:
+        api_key = os.environ.get("JOOBLE_API_KEY", "").strip() or clean(cfg.get("jooble_api_key"))
+        j_searches = cfg.get("jooble_searches", [])
+        if api_key and j_searches:
+            j_rows, j_errs = fetch_jooble(j_searches, api_key, today, cfg.get("pause_seconds", 2))
+            failures.extend(j_errs)
+            say(f"jooble: {len(j_rows)} rows from {len(j_searches)} searches")
+            for row in j_rows:
+                if row["url"] not in found:
+                    found[row["url"]] = row
+        elif args.jooble:
+            say("jooble: skipped (set JOOBLE_API_KEY env var and jooble_searches in discover_config.json)")
 
     for extra in args.extra:
         rows = json.loads(Path(extra).read_text(encoding="utf-8"))
@@ -298,11 +441,19 @@ def main():
         for r in rows:
             url = clean(r.get("url"))
             if url and url not in found:
-                found[url] = dict(site=clean(r.get("site")) or "extra", url=url, title=clean(r.get("title")),
-                                  company=clean(r.get("company")), location=clean(r.get("location")),
-                                  description=clean(r.get("description")),
-                                  posted=parse_posted(clean(r.get("posted")), today),
-                                  search=clean(r.get("search")) or Path(extra).name)
+                found[url] = dict(
+                    site=clean(r.get("site")) or "extra", url=url,
+                    direct_url=clean(r.get("direct_url")),
+                    title=clean(r.get("title")),
+                    company=clean(r.get("company")),
+                    location=clean(r.get("location")),
+                    industry=clean(r.get("industry")),
+                    salary=clean(r.get("salary")),
+                    max_annual_inr=r.get("max_annual_inr"),
+                    description=clean(r.get("description")),
+                    posted=parse_posted(clean(r.get("posted")), today),
+                    search=clean(r.get("search")) or Path(extra).name,
+                )
 
     kept, dropped, dupes, seen_before, by_key = [], {}, [], 0, set()
     for job in found.values():
@@ -324,27 +475,35 @@ def main():
         if not args.all and seen.get(job["url"], str(today)) != str(today):
             seen_before += 1
             continue
-        seen.setdefault(job["url"], str(today))
         kept.append(job)
     kept.sort(key=lambda j: (-j["score"], j["company"].lower()))
+    limit = args.limit or cfg["shortlist_size"]
+    top = kept[:limit]
+    # Mark seen only for postings surfaced in shortlist_<date>.md so truncated overflow stays discoverable.
+    for j in top:
+        seen.setdefault(j["url"], str(today))
     seen_path.write_text(json.dumps(seen, indent=0), encoding="utf-8")
 
     stamp = today.isoformat()
     output_stamp = next_output_stamp(OUT, today)
     with (OUT / f"shortlist_{output_stamp}.csv").open("w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
-        w.writerow(["score", "title", "company", "location", "posted", "site", "why", "url", "found by search"])
+        w.writerow(["score", "title", "company", "location", "posted", "site", "salary",
+                    "industry", "why", "url", "direct_url", "found by search"])
         for j in kept:
             w.writerow([j["score"], j["title"], j["company"], j["location"], j["posted"] or "",
-                        j["site"], j["why"], j["url"], j["search"]])
+                        j["site"], j.get("salary", ""), j.get("industry", ""),
+                        j["why"], j["url"], j.get("direct_url", ""), j["search"]])
 
     # Descriptions (Naukri and Indeed supply them; LinkedIn does not) for the fit-ranking read.
     (OUT / f"descriptions_{output_stamp}.json").write_text(json.dumps(
         [dict(score=j["score"], title=j["title"], company=j["company"], location=j["location"],
-              site=j["site"], url=j["url"], posted=str(j["posted"] or ""), description=j["description"])
+              site=j["site"], url=j["url"], direct_url=j.get("direct_url", ""),
+              salary=j.get("salary", ""), max_annual_inr=j.get("max_annual_inr"),
+              industry=j.get("industry", ""), posted=str(j["posted"] or ""),
+              description=j["description"])
          for j in kept], ensure_ascii=False, indent=1), encoding="utf-8")
 
-    top = kept[:cfg["shortlist_size"]]
     lines = [f"# Discovery shortlist - {stamp}", "",
              f"{len(searches)} searches, last {hours} hours: {len(found)} postings found, "
              f"{len(kept)} new and relevant by title, {len(dupes)} probably already in the tracker, "

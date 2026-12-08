@@ -42,8 +42,15 @@ verification work out of the box:
    }
    ```
 
-   Scoping `--workspace` to `<PATH_TO_REPO>/uploads` lets `upload_file` attach tailored résumé and
-   cover letter PDFs directly on portals where the built-in browser sandbox blocks uploads.
+   On Windows, use `"command": "npx.cmd"` (or `"C:\\Program Files\\nodejs\\npx.cmd"`) so PowerShell
+   ExecutionPolicy does not block `npx.ps1`. Scoping `--workspace` to `<PATH_TO_REPO>/uploads` lets
+   `upload_file` attach tailored résumé and cover letter PDFs directly on portals where the built-in
+   browser sandbox blocks uploads.
+   *(Optional `--autoConnect` for Google Sign-In:* If you want `"Sign in with Google"` and your
+   existing Chrome cookies inside `chrome-devtools` on Chrome `144+`, keep Chrome open with
+   `chrome://inspect/#remote-debugging` turned **on** and add `"--autoConnect"` to `args` above;
+   otherwise keep the default isolated profile and use email + password via `tools/portal_vault.py`
+   or LinkedIn sign-in.)
 
 ## Python environment
 
@@ -130,7 +137,10 @@ The bundled workspace plugin registers a `PreToolUse` hook in
   verification (`tools/verify_link.py`), and stage 9 inbox reading.
   - On Windows PowerShell with the `gmail` plugin CLI, run bare commands such as
     `gmail readonly search "<query>" --max 5` and `gmail readonly get <id>` directly without
-    piping to POSIX tools (`grep`, `awk`).
+    piping to POSIX tools (`grep`, `awk`), or use `python -I tools/alert_import.py --from-gmail`
+    to feed `discover.py --extra`.
+  - With the `gsheets` plugin CLI connected, prefer `gsheets mutate batch <ID> -f requests.json`
+    (using `"data": [[...]]`) for clean tracker merges without CSV escaping errors.
   - Without Google Sheets: keep `tracker.csv` in the repository root with columns from
     `pipeline/TRACKER_FIELDS.md`.
   - Without Gmail: paste or export replies into `discovery/mail_raw_<date>.json` and run

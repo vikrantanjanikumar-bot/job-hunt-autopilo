@@ -31,6 +31,10 @@ BLOCKERS = [
     (r'\b(java|python developer|\.net|sap abap|salesforce|scrum master|software development|'
      r'web developer|mobile app|it infrastructure|erp implementation|oracle erp|sap (s/4|fico|mm|sd)|erp project|interior design|real estate|'
      r'residential|high-rise|hotel|retail store|sales target)\b', -25, 'IT/real-estate/sales'),
+    (r'\b(mepf|elv|fire[- ]?fighting|rooftop solar|solar installation|interior fit-?out|fit-?out|structured cabling)\b',
+     -25, 'MEP/ELV/interiors'),
+    (r'\b(soc analyst|cyber ?security|penetration test|fintech|retail banking|wealth management|'
+     r'hotel operations|hospitality|service desk|technical support)\b', -25, 'IT/cyber/banking/hospitality'),
     (r'\b[1-6]\s*(-|to)\s*[4-9]\s*\+?\s*(years|yrs)', -20, 'junior years'),
     (r'\b(arabic|german|french|japanese|mandarin)\b[^.]{0,30}(required|mandatory|must|fluent)',
      -20, 'language required'),
@@ -49,23 +53,62 @@ GOOD = [
 # Company names that mark IT services or home-interior firms.
 COMPANY_OFF = (r'technolab|it solution|it consult|infotel|infotech|softech|software|'
                r'livspace|decorpot|interior')
+INDUSTRY_OFF = r'software|information technology|it services|real estate|banking|hospitality|e-?commerce'
 PREFERRED_LABEL = 'preferred area'
+LPA_RE = re.compile(r'(\d+(?:\.\d+)?)\s*(?:(?:-|–|\bto\b)\s*(\d+(?:\.\d+)?))?\s*'
+                    r'(?:lpa|lakhs?\s*(?:p\.?a\.?|per\s*annum))\b', re.I)
+
+
+def _read_discover_cfg():
+    for name in ('discover_config.json', 'discover_config.example.json'):
+        path = os.path.join(ROOT, 'tools', name)
+        if os.path.isfile(path):
+            try:
+                with open(path, encoding='utf-8') as f:
+                    return json.load(f)
+            except (OSError, ValueError):
+                return {}
+    return {}
 
 
 def preferred_locations():
     """Use the first location-priority bucket from the user's discovery config."""
-    path = os.path.join(ROOT, 'tools', 'discover_config.json')
-    if not os.path.isfile(path):
-        path = os.path.join(ROOT, 'tools', 'discover_config.example.json')
     try:
-        with open(path, encoding='utf-8') as f:
-            scores = json.load(f).get('location_scores', [])
+        scores = _read_discover_cfg().get('location_scores', [])
         return [str(x) for x in scores[0][1]] if scores and len(scores[0]) > 1 else []
-    except (OSError, ValueError, TypeError, IndexError):
+    except (TypeError, IndexError):
         return []
 
 
-def rate(job, preferred=None):
+def min_lpa_threshold():
+    try:
+        val = float(_read_discover_cfg().get('min_lpa', 18))
+        return val if val > 0 else 18.0
+    except (TypeError, ValueError):
+        return 18.0
+
+
+def _low_pay_label(job, min_lpa):
+    max_inr = job.get('max_annual_inr')
+    try:
+        if max_inr is not None and 0 < float(max_inr) < min_lpa * 100000:
+            lpa = round(float(max_inr) / 100000, 1)
+            return f'pay {lpa:g} LPA'
+    except (TypeError, ValueError):
+        pass
+    haystack = ' '.join(str(job.get(k, '') or '') for k in ('title', 'salary', 'description'))
+    best_cap = None
+    for m in LPA_RE.finditer(haystack):
+        hi = float(m.group(2) or m.group(1))
+        if hi <= 0:
+            continue
+        best_cap = hi if best_cap is None else max(best_cap, hi)
+    if best_cap is not None and best_cap < min_lpa:
+        return f'pay {best_cap:g} LPA'
+    return ''
+
+
+def rate(job, preferred=None, min_lpa=None):
     title = str(job.get('title', ''))
     desc = re.sub(r'\s+', ' ', str(job.get('description', '') or ''))
     text = (title + ' ' + desc).lower()
@@ -82,24 +125,29 @@ def rate(job, preferred=None):
     if re.search(COMPANY_OFF, str(job.get('company', '')), re.I):
         score -= 25
         notes.append('IT/interiors firm')
+    industry = str(job.get('industry', '') or '')
+    if industry and re.search(INDUSTRY_OFF, industry, re.I):
+        score -= 25
+        notes.append('industry mismatch')
     terms = preferred_locations() if preferred is None else preferred
     preferred_re = '|'.join(re.escape(x) for x in terms if x)
     if preferred_re and re.search(preferred_re, str(job.get('location', '')), re.I):
         score += 6
         notes.append(PREFERRED_LABEL)
-    pay = re.search(r'(\d+)\s*lpa', title, re.I)
-    if pay and int(pay.group(1)) < 18:
+    threshold = min_lpa_threshold() if min_lpa is None else min_lpa
+    low_pay = _low_pay_label(job, threshold)
+    if low_pay:
         score -= 25
-        notes.append(f'pay {pay.group(1)} LPA')
+        notes.append(low_pay)
     if any(n not in (PREFERRED_LABEL, 'no description') for n in notes):
         score = min(score, 45)  # a named blocker keeps it below the reading line
     return max(0, min(95, score)), notes
 
 
-def screen(jobs, preferred=None):
+def screen(jobs, preferred=None, min_lpa=None):
     out = []
     for j in jobs:
-        s, notes = rate(j, preferred)
+        s, notes = rate(j, preferred, min_lpa)
         out.append({'screen': s, 'title': str(j.get('title', '')).strip(),
                     'company': str(j.get('company', '')).strip(),
                     'location': str(j.get('location', '')).strip(), 'site': j.get('site', ''),
