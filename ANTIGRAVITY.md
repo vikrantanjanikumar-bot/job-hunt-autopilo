@@ -44,6 +44,11 @@ verification work out of the box:
 
    Scoping `--workspace` to `<PATH_TO_REPO>/uploads` lets `upload_file` attach tailored résumé and
    cover letter PDFs directly on portals where the built-in browser sandbox blocks uploads.
+   *(Optional `--autoConnect` for Google Sign-In:* If you want `"Sign in with Google"` and your
+   existing Chrome cookies inside `chrome-devtools` on Chrome `144+`, turn **on** remote debugging
+   at `chrome://inspect/#remote-debugging` in Chrome and add `"--autoConnect"` to `args` above;
+   otherwise keep the default isolated profile and use email + password via `tools/portal_vault.py`
+   or LinkedIn sign-in.)
 
 ## Python environment
 
