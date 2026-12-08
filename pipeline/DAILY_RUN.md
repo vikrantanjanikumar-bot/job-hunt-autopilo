@@ -45,12 +45,15 @@ documented public employer feeds and manual review. Never use a proxy or retry t
 a block, CAPTCHA, login or rate limit.
 
 ```
-python -I tools/discover.py
+python -I tools/alert_import.py --from-gmail --days 7
+python -I tools/discover.py --extra discovery/extra_alerts_<date>.json
 ```
 
+- When Gmail job-alert digests are imported first via `tools/alert_import.py`, `discover.py` scores
+  and deduplicates them alongside configured sources with zero `429` rate-limit risk.
+- Pass `--jooble` only if you have configured `JOOBLE_API_KEY` and `jooble_searches`.
 - When authorized sources are configured, writes a dated shortlist (markdown and CSV): those
-  sources, last 72 hours, with
-  postings already in the tracker or in earlier shortlists removed.
+  sources, last 72 hours, with postings already in the tracker or previously surfaced in `shortlist_<date>.md` removed.
 - Search terms and score words live in `tools/discover_config.json`. A page reader is not an
   exemption from a site's access rules; use it only where the method is permitted.
 - Employer-feed discovery should use documented public read endpoints (currently Greenhouse,

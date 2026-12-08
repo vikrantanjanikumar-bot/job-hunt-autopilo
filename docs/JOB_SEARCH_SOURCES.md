@@ -58,6 +58,6 @@ Workday, SmartRecruiters, Oracle, SAP SuccessFactors, iCIMS, Taleo, Eightfold an
 
 Keep a private, candidate-specific employer list outside this public repository. Record for each employer: official careers URL; target region and job families; ATS type and public board identifier if confirmed; approved route (documented feed, saved alert or manual check); last-verified date; and access/terms limitations.
 
-Only verified public feeds belong in the automated ATS configuration. Other employers can still be found through permitted alerts and candidate-run searches. A company name alone is not evidence that its jobs are checked daily.
+Only verified public feeds belong in the automated ATS configuration. Other employers can still be found through permitted alerts (`tools/alert_import.py --from-gmail` feeding `tools/discover.py --extra`), optional licensed APIs (`--jooble` with `JOOBLE_API_KEY`), and candidate-run searches. A company name alone is not evidence that its jobs are checked daily.
 
 See [`DAILY_SCHEDULE.md`](DAILY_SCHEDULE.md), [`PIPELINE_IMPROVEMENTS.md`](PIPELINE_IMPROVEMENTS.md) and [`pipeline/DAILY_RUN.md`](../pipeline/DAILY_RUN.md) for workflow details.

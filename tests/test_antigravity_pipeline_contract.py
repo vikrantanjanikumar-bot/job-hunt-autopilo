@@ -13,6 +13,8 @@ sys.path.insert(0, str(TOOLS_DIR))
 sys.path.insert(0, str(HOOK_DIR))
 
 import claim_check  # noqa: E402
+import alert_import  # noqa: E402
+import discover  # noqa: E402
 import guard_submit  # noqa: E402
 import mail_match  # noqa: E402
 import tailor_resume  # noqa: E402
@@ -204,7 +206,7 @@ class AntigravityPipelineContractTests(unittest.TestCase):
                 self.assertIsNone(tailor_resume.safe_slug(slug))
 
     def test_cli_help_commands_work_without_private_profile(self):
-        for script in ("discover.py", "tailor_resume.py", "cover_letter.py", "answer_sheet.py", "review_check.py", "linkedin_jd.py"):
+        for script in ("discover.py", "alert_import.py", "tailor_resume.py", "cover_letter.py", "answer_sheet.py", "review_check.py", "linkedin_jd.py"):
             with self.subTest(script=script):
                 result = subprocess.run(
                     [sys.executable, "-I", str(TOOLS_DIR / script), "--help"],
@@ -216,6 +218,20 @@ class AntigravityPipelineContractTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("usage:", result.stdout.lower())
+
+    def test_alert_import_and_jooble_parsers(self):
+        alert_import.self_test()
+        import datetime as dt
+        sample = {"jobs": [{"title": "Planning Manager", "company": "Acme Mfg", "location": "Pune",
+                            "link": "https://in.jooble.org/desc/123", "snippet": "EPC capex planning",
+                            "updated": "2026-12-08T00:00:00"}]}
+        rows = discover.parse_jooble(sample, "jooble: planning / Pune", dt.date(2026, 12, 8))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["site"], "jooble")
+        cfg = json.loads((TOOLS_DIR / "discover_config.example.json").read_text(encoding="utf-8"))
+        pts, why = discover.score("Project Manager", "Acme Mfg", "Surat", "", dt.date(2026, 12, 8), cfg, dt.date(2026, 12, 8))
+        self.assertIsNotNone(pts)
+        self.assertIn("no-desc neutral", why)
 
 
 if __name__ == "__main__":

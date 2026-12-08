@@ -5,7 +5,8 @@
   "hours_old": 72,
   "results_per_search": 20,
   "pause_seconds": 3,
-  "shortlist_size": 40,
+  "shortlist_size": 60,
+  "min_lpa": 18,
   "searches": [
     {
       "site": "linkedin",
@@ -24,6 +25,7 @@
     }
   ],
   "international_searches": [],
+  "jooble_searches": [],
   "firecrawl_pages": {
     "_note": "No pages are enabled by default. Add only a site/page whose current terms permit the collection method. Prefer official public employer feeds. Do not bypass logins, blocks, CAPTCHAs or rate limits.",
     "prompt": "Return a JSON array of permitted public job results, each {\"title\", \"company\", \"location\", \"posted\", \"url\"} with the canonical job URL. No other text.",

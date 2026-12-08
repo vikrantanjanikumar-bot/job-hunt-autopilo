@@ -20,6 +20,28 @@ class ScreenJobsTest(unittest.TestCase):
         self.assertLessEqual(out[0]['screen'], 95)
         self.assertIn('no description', out[1]['notes'])
 
+    def test_description_pay_mep_and_industry_blockers(self):
+        jobs = [
+            {'title': 'Project Manager', 'company': 'M', 'location': 'Pune',
+             'description': 'Package 6.19 - 12 LPA. MS Project scheduling.'},
+            {'title': 'Project Manager', 'company': 'N', 'location': 'Pune',
+             'description': 'Package 15 - 24 LPA. MS Project scheduling and vendor development.'},
+            {'title': 'Project Manager MEPF', 'company': 'O', 'location': 'Mumbai',
+             'description': 'ELV and fire fighting systems for commercial building.'},
+            {'title': 'Project Manager', 'company': 'P', 'location': 'Pune',
+             'industry': 'Information Technology and Services',
+             'description': ''},
+        ]
+        out = {x['company']: x for x in screen_jobs.screen(jobs, ['Surat'], min_lpa=18)}
+        self.assertLess(out['M']['screen'], 50)
+        self.assertTrue(any('pay' in b for b in out['M']['blocked']))
+        self.assertGreaterEqual(out['N']['screen'], 50)
+        self.assertFalse(out['N']['blocked'])
+        self.assertLess(out['O']['screen'], 50)
+        self.assertIn('MEP/ELV/interiors', out['O']['blocked'])
+        self.assertLess(out['P']['screen'], 50)
+        self.assertIn('industry mismatch', out['P']['blocked'])
+
 
 if __name__ == '__main__':
     unittest.main()
