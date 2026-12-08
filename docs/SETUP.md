@@ -18,6 +18,18 @@ Claude's Chrome session. Configure a narrow upload workspace for application doc
 MCP server is unavailable, create a fill sheet and let the candidate complete the form manually;
 do not fall back to desktop control.
 
+### Google Antigravity
+
+Open the repository in Antigravity (`ANTIGRAVITY.md` and `GEMINI.md` apply alongside `AGENTS.md`).
+Antigravity loads `.agents/` automatically without overwriting `.claude/` or `CODEX.md`:
+
+- **Browser uploads on protected ATS portals:** Install Node.js LTS and configure
+  `chrome-devtools-mcp@latest` in `mcp_config.json` with `--workspace "<PATH_TO_REPO>/uploads"`
+  (full JSON snippet and OAuth/SuccessFactors notes in [`../ANTIGRAVITY.md`](../ANTIGRAVITY.md)).
+- **Gmail / Drive / Sheets:** Install the **Gmail**, **Google Drive**, and **Google Sheets**
+  plugins from Antigravity's Agent Marketplace (for Stage 3/8 tracker updates, Stage 6 email
+  verification links via `tools/verify_link.py`, and Stage 9 reply monitoring).
+
 ### Claude Code
 
 - **Claude Code** desktop app (or the CLI). Check: open this folder in it and ask "what is in

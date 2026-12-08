@@ -77,6 +77,21 @@ def evaluate(payload: dict) -> dict:
         if not reason:
             reason = _check_mcp_browser(args)
 
+    # 2b. Antigravity call_mcp_tool calls (e.g. chrome-devtools or mail MCP)
+    elif tool_name == "call_mcp_tool":
+        server = str(args.get("ServerName", "")).lower()
+        mcp_tool = str(args.get("ToolName", ""))
+        mcp_args = args.get("Arguments")
+        if not isinstance(mcp_args, dict):
+            mcp_args = {}
+        if MAIL_SEND_TOOLS.search(mcp_tool):
+            reason = f"outbound message tool {mcp_tool!r} on {server or 'mcp'!r} requires candidate confirmation"
+        elif "chrome" in server or "browser" in server:
+            if mcp_tool == "press_key" and ENTER_KEYS.search(str(mcp_args.get("key", ""))):
+                reason = f"Enter key press via {server}"
+            else:
+                reason = _check_mcp_browser(mcp_args)
+
     # 3. Antigravity built-in browser subagent / follow-up messages
     elif tool_name in ("invoke_subagent", "send_message"):
         type_name = str(args.get("TypeName", "")).lower()

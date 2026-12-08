@@ -40,6 +40,14 @@ What the common application systems do, learned the slow way. Add your own.
 ## SuccessFactors
 
 - The profile keeps old documents: replace both résumé and cover letter each time.
+- Uploading a résumé auto-populates parsed skill chips under `My Skills` and can include
+  hallucinated terms; open `Skills`, remove every unverified chip, and clear `Search Skills Input`
+  before clicking `Save`.
+- Lightweight SuccessFactors portals may show only `My Documents` and `Job-Specific Information`
+  with no Work Experience, Education, State, or Salary form fields; document absent portal fields
+  honestly in `discovery/review/<JobID>.txt`.
+- `"Sign in with Google"` fails in CDP/automated browsers (`"This browser or app may not be
+  secure"`); use employer email + password or candidate LinkedIn sign-in instead.
 - Education needs level and field from the employer's own scale.
 - Re-typing the email address with different letter case can trigger an email verification
   code. Leave a matching email as it is.

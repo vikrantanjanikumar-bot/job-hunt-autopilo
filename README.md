@@ -101,7 +101,9 @@ automatically loads `.agents/rules/`, 7 skills in `.agents/skills/`, all 10 bot 
 `.agents/bots/` (referencing `pipeline/roles/`), the `/job-pipeline` workflow in `.agent/`, and
 the `.agents/plugins/job-hunt-autopilot/` `PreToolUse` submit/send safety hook. Browser steps
 use Antigravity's built-in `browser` subagent with upload PDFs staged in
-`<Artifact Directory Path>/browser_sandbox/uploads/`.
+`<Artifact Directory Path>/browser_sandbox/uploads/`, or a configured `chrome-devtools` MCP server
+scoped to `--workspace <repo>/uploads` when protected ATS portals block sandboxed uploads (full
+quick-start snippet in [`ANTIGRAVITY.md`](ANTIGRAVITY.md)).
 
 ## What you need
 
