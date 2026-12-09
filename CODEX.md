@@ -23,6 +23,14 @@ This file is the Codex-specific entry point. Claude Code configuration remains u
 - For the product comparison that informed this workflow, see
   [`docs/CODEX_NEXAVERN_REVIEW.md`](docs/CODEX_NEXAVERN_REVIEW.md).
 
+## Workspace preflight
+
+Before a live run, verify that Codex is operating in the candidate's private working copy.
+Check for `CLAUDE.md`, `RUN_STATE.md`, `tools/discover_config.json` and
+`tools/tracker_index.csv`. If any is missing, set the command's working directory to the
+private copy or locate the right project; do not run discovery from a sanitized export or
+retired checkout, and do not copy live settings from an example config.
+
 ## Python environment
 
 Use the repository virtual environment on Windows:
