@@ -31,6 +31,8 @@ For source permissions, current job-discovery options and their evidence, read
 
 **Editing rules (all agents):** [`docs/MAINTAINING.md`](docs/MAINTAINING.md) says how to change files,
 the tracker and git without losing data. Read it before your first edit.
+**How to run each step (all agents):** [`docs/OPERATOR_PLAYBOOK.md`](docs/OPERATOR_PLAYBOOK.md) - commands,
+browser technique, file uploads, tracker fallback and quick fixes.
 
 ## Commands
 

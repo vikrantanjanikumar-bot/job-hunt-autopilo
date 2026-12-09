@@ -4,6 +4,8 @@ Always read `AGENTS.md`, `ANTIGRAVITY.md`, `CLAUDE.md`, and `pipeline/STAGES.md`
 
 Before editing any file, the tracker or git history, read [`docs/MAINTAINING.md`](docs/MAINTAINING.md): one operator at a time, append-only logs, no deletion, no history rewriting.
 
+How to run each step (commands, browser technique, uploads, fallbacks): [`docs/OPERATOR_PLAYBOOK.md`](docs/OPERATOR_PLAYBOOK.md).
+
 - Candidate facts and standing rules live in `CLAUDE.md` and `tools/form_facts.json` (shared across Claude Code, Codex, and Antigravity).
 - If `CLAUDE.md` is missing, copy `CLAUDE.template.md` to `CLAUDE.md`, follow `docs/ONBOARDING.md`, and stop before searching or applying.
 - All 10 Antigravity subagent bots live in `.agents/bots/` (registry: `.agents/bots/bots_manifest.json`) and follow the shared role briefs in `pipeline/roles/`.
