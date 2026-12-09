@@ -118,4 +118,3 @@ is on request unless the candidate explicitly asks for a scheduled review.
   run logs and job-specific lead reports.
 - Keep local lead reports in the candidate's private workspace. If a lead report is accidentally
   committed, remove it from public branch history and verify it is absent from the default branch.
-
