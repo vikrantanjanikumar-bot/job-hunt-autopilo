@@ -29,6 +29,9 @@ Supporting notes: `docs/FIT_SCORING.md` (match score), `docs/PORTAL_NOTES.md` (j
 For source permissions, current job-discovery options and their evidence, read
 `docs/PIPELINE_IMPROVEMENTS.md` before stage 1.
 
+**Editing rules (all agents):** [`docs/MAINTAINING.md`](docs/MAINTAINING.md) says how to change files,
+the tracker and git without losing data. Read it before your first edit.
+
 ## Commands
 
 ```

@@ -6,6 +6,8 @@ This file is the Codex-specific entry point. Claude Code configuration remains u
 ## Source of truth
 
 - Read `AGENTS.md` and `pipeline/STAGES.md` before running the pipeline.
+- Before editing any file, the tracker or git history, read [`docs/MAINTAINING.md`](docs/MAINTAINING.md):
+  one operator at a time, append-only logs, no deletion, no history rewriting.
 - Read `docs/PIPELINE_IMPROVEMENTS.md` before discovery or browser work; it records source
   permissions, current public-feed options and the per-country eligibility checks.
 - Candidate facts and standing rules remain in `CLAUDE.md` for compatibility with the
