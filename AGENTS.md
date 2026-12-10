@@ -15,6 +15,14 @@ sandbox staging, and `PreToolUse` safety hooks are in `ANTIGRAVITY.md` and `.age
 procedure, stage by stage with the gate each stage must pass, is in `pipeline/STAGES.md`. Read it
 before doing anything.
 
+## Workspace preflight
+
+Before a live run, confirm the working directory is the candidate's private working copy, not a
+sanitized public export or retired checkout. Check that `CLAUDE.md`, `RUN_STATE.md`,
+`tools/discover_config.json` and `tools/tracker_index.csv` are present. If any is missing, stop
+and locate the private workspace; do not run `discover.py` or copy private settings from
+`discover_config.example.json`. The example is for onboarding a new installation only.
+
 ## Roles
 
 Each stage has a role brief in `pipeline/roles/<role>.md`. If your tool can start sub-agents, give

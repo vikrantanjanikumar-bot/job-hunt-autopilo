@@ -63,8 +63,11 @@ python -I tools/discover.py --extra discovery/extra_alerts_<date>.json
 
 ## 4. Rank
 
-- Fetch each posting with `tools/fetch_posting.py` (or take the candidate's pasted text) and run
-  `tools/posting_guard.py` on it; report any ⚠ verdict to the candidate.
+- Fetch each posting with `tools/fetch_posting.py` (or configured web search/extract tools for JS
+  career sites, or the candidate's pasted text) and run `tools/posting_guard.py` and
+  `tools/jd_check.py` on it; report any ⚠ verdict to the candidate.
+- Before building `tools/answer_sheet.py`, look up the employer + role market compensation band
+  via live web search (experience slice first, cross-checked against a second source).
 - Read each cleaned posting from the top of the shortlist, score it (`docs/FIT_SCORING.md`), choose
   the résumé variant and add a tracker row for every posting above the threshold.
 - Build the apply queue: deadlines first, then priority locations, then freshest.
