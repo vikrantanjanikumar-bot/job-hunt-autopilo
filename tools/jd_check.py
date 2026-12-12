@@ -36,7 +36,21 @@ HARD = [
 
 def hard_flags(text):
     t = (text or "").lower()
-    return [label for label, pat in HARD if re.search(pat, t)]
+    flags = [label for label, pat in HARD if re.search(pat, t)]
+    # A proficiency requirement need not specify a number of years. Keep optional
+    # skills and explicit MS Project alternatives out of this additional warning.
+    for clause in re.split(r"[.;\n]", t):
+        if not re.search(r"\b(?:primavera(?:\s+p6)?|p6)\b", clause):
+            continue
+        if re.search(r"\b(?:preferred|desirable|optional|advantage)\b|not required", clause):
+            continue
+        if re.search(r"\bor\s+(?:ms\s+project|microsoft\s+project)\b", clause):
+            continue
+        if re.search(r"\b(?:mandatory|required|essential|must|proficien(?:t|cy)|expert(?:ise)?)\b", clause):
+            if "Primavera P6 years" not in flags:
+                flags.append("Primavera P6 proficiency")
+            break
+    return flags
 
 
 def main():
