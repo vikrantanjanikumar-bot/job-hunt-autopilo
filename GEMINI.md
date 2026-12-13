@@ -11,3 +11,7 @@ How to run each step (commands, browser technique, uploads, fallbacks): [`docs/O
 - All 10 Antigravity subagent bots live in `.agents/bots/` (registry: `.agents/bots/bots_manifest.json`) and follow the shared role briefs in `pipeline/roles/`.
 - Browser application filling uses Antigravity's built-in `browser` subagent one job at a time, staging upload PDFs under `<Artifact Directory Path>/browser_sandbox/uploads/` and stopping before Submit, logins, CAPTCHAs, SMS codes, and e-signatures.
 - The workspace safety plugin `.agents/plugins/job-hunt-autopilot/` runs a `PreToolUse` hook (`scripts/guard_submit.py`) to ask for confirmation before any submit, consent, e-sign, or outbound email action.
+
+- Follow the 13 roles in ANTIGRAVITY.md. Run jd-verifier before fit-scorer. Skip empty queues.
+- Only the coordinator writes checked tracker changes. Use tracker-reconciler proposals and hold ID conflicts.
+- Follow docs/RECEIPTS.md before retrying. Missing or ambiguous evidence means hold. Require fresh approval for the specific job.

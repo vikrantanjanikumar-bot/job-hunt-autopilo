@@ -16,7 +16,7 @@
     },
     {
       "name": "fit-scorer",
-      "stage": "4",
+      "stage": "4b",
       "role": "Job Fit Scorer",
       "model": "flash",
       "enable_write_tools": true,
@@ -89,7 +89,7 @@
     },
     {
       "name": "email-monitor",
-      "stage": "9",
+      "stage": "9a",
       "role": "Application Email Monitor",
       "model": "flash",
       "enable_write_tools": true,
@@ -123,6 +123,42 @@
       "concurrency": 1,
       "brief": ".agents/bots/profile-refresher.md",
       "shared_role": "pipeline/roles/profile-refresher.md"
+    },
+    {
+      "name": "hunter-strategist",
+      "stage": "2b",
+      "role": "Search strategy review",
+      "model": "flash",
+      "enable_write_tools": false,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/hunter-strategist.md",
+      "shared_role": "pipeline/roles/hunter-strategist.md"
+    },
+    {
+      "name": "jd-verifier",
+      "stage": "4a",
+      "role": "Opening verification",
+      "model": "flash",
+      "enable_write_tools": false,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/jd-verifier.md",
+      "shared_role": "pipeline/roles/jd-verifier.md"
+    },
+    {
+      "name": "tracker-reconciler",
+      "stage": "3/9b",
+      "role": "Tracker proposals",
+      "model": "flash",
+      "enable_write_tools": false,
+      "enable_mcp_tools": false,
+      "enable_subagent_tools": false,
+      "uses_browser_subagent": false,
+      "brief": ".agents/bots/tracker-reconciler.md",
+      "shared_role": "pipeline/roles/tracker-reconciler.md"
     }
   ]
 }

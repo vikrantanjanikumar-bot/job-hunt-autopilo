@@ -105,7 +105,7 @@ contacts and live tracker data in private files.
 Reference docs: `docs/FIT_SCORING.md` (how the match score is built) and `docs/PORTAL_NOTES.md`
 (what each kind of portal does).
 
-The 10 bots in `pipeline/roles/`: application-reviewer, cover-letter-writer, document-reviewer,
+The 13 roles in `pipeline/roles/`: hunter-strategist, jd-verifier, tracker-reconciler, application-reviewer, cover-letter-writer, document-reviewer,
 email-monitor, fit-scorer, form-filler, job-hunter, outcome-analyst, profile-refresher,
 resume-tailor.
 Check: type `/agents` and see them listed; ask "list your skills" and see the four above.
@@ -190,6 +190,18 @@ edits or repeated résumé uploads.
 - Your plan has a usage window of about 5 hours. Heavy browser work uses it fast.
 - Before any form bot, check usage. Start a form only if the window is at most 60% used.
   Do the no-browser stages first.
-- Most bots run on a smaller, cheaper model (`model: sonnet` in each agent file). Only the
-  browser bots that fill forms keep the strongest model.
+- Claude uses Sonnet for daily discovery, Haiku for mail classification and tracker proposals, and Opus for weekly strategy or coverage failures. Python handles routine routing.
 - Never resume a bot that was cut off. Start a fresh one; it reads the saved progress.
+
+## Discovery and tracking
+
+Run `python -I tools/codex_route.py discovery/descriptions_<date>.json` with the actual
+file name. Keep generated queues in private `codex_runs/`. See [Hunter](../pipeline/roles/job-hunter.md)
+for queue handling and escalation. Configure read-only Gmail access locally or have the
+coordinator provide read-only results. Verify receipts before retrying any submission.
+Only the coordinator writes checked tracker changes.
+
+For a seven-day comparison, log the actual model, measured tokens where available,
+new postings, verified fits above 50, successful scans, failures and interviews by source
+privately. Leave missing observations blank. Compare tokens per relevant vacancy only
+for measured runs with a positive denominator. Report interview counts by cohort.

@@ -1,6 +1,6 @@
 # Job application pipeline
 
-Thirteen stages (0-12). Each has one bot (role brief in `pipeline/roles/`), one input, one output and a
+Thirteen stages (0-12). Each has a lead (role brief in `pipeline/roles/`), one input, one output and a
 gate that must pass before the next stage. The candidate's facts and standing rules are in
 `CLAUDE.md`; the live queue is in `RUN_STATE.md`. Never invent a fact: what is not in
 `CLAUDE.md` or the resume is asked once and then written into `CLAUDE.md`.
@@ -10,13 +10,13 @@ gate that must pass before the next stage. The candidate's facts and standing ru
 | 0 | Set up (once) | main session | `CLAUDE.md` facts, resume content file, tracker sheet, search config | candidate has approved the resume wording |
 | 1 | Hunt | `job-hunter` | `discovery/shortlist_<date>[_N].csv`, `descriptions_<date>[_N].json`; listed employers' feeds first via `ats_watch.py` -> `discovery/extra_watch_<date>.json` | source permits the access method; postings are new (not in `tools/tracker_index.csv`); same-day reruns use `_2`, `_3`, etc. and preserve earlier output |
 | 2 | Categorise | `job-hunter` | category per posting: role family, region, seniority, portal type | IT, sales, site-construction and junior titles dropped |
-| 3 | Log | main session | one tracker row per kept posting, stage `Discovery - to read` | row checked by Job ID before any later edit |
-| 4 | Verify and match score | `fit-scorer` | posting checked on the employer's own site (still open, real employer, not a duplicate of a tracker row, no fee or 'pay to apply'); country/work-authorization evidence and check date; fit 0-100, blockers, resume variant, JD saved to `discovery/jd/<JobID>_<Employer>.txt` after `tools/posting_guard.py` (fetch with `tools/fetch_posting.py`) | open and genuine; source and access permitted; fit above 50 and no honest blocker; else stage `Skipped` with the reason |
+| 3 | Log | `tracker-reconciler` proposes, main session writes | one tracker row per kept posting, stage `Discovery - to read` | row checked by Job ID before any later edit |
+| 4 | Verify then score | `jd-verifier` then `fit-scorer` | posting checked on the employer's own site (still open, real employer, not a duplicate of a tracker row, no fee or 'pay to apply'); country/work-authorization evidence and check date; fit 0-100, blockers, resume variant, JD saved to `discovery/jd/<JobID>_<Employer>.txt` after `tools/posting_guard.py` (fetch with `tools/fetch_posting.py`) | open and genuine; source and access permitted; fit above 50 and no honest blocker; hold unverified rows, otherwise record the skip reason |
 | 5 | Documents | `resume-tailor`, `cover-letter-writer`, then `document-reviewer` | `uploads/..._Resume_<slug>_<date>.pdf` (2 pages), `..._Cover_Letter_<date>.pdf` (1 page); `discovery/review/<JobID>_<Employer>_claims.md` and `_docs.md` | `tools/claim_check.py` clean or every flag approved; document-reviewer verdict PASS |
 | 6 | Prepare application | `form-filler` (one attended browser worker at a time, only where permitted) | answer sheet `discovery/answers/<JobID>.md`; where automation is not permitted, a candidate-ready checklist | stops at the candidate's own logins, OTPs sent by SMS, CAPTCHAs, e-signatures, or a platform restriction; account creation on an employer's own career site only when `CLAUDE.md` allows it, exactly as `docs/ACCOUNTS.md` says |
 | 7 | Review | `application-reviewer` | `tools/review_check.py` on the review page text, then a check by eye of screening answers against the answer sheet | zero mismatches; importer-made rows removed |
 | 8 | Apply and update | candidate or expressly authorized method | candidate reviews and submits; tracker stage `Submitted (<confirmation text>, <date>)`, resume file in column N, date in column O | a confirmation page or email exists |
-| 9 | Monitor and network | `email-monitor` + main session | `tools/mail_match.py` places portal mails by rule, the model reads the rest; replies classified; weekly referral/recruiter drafts; tracker next actions | a person's reply is told to the candidate first; candidate sends all outreach |
+| 9 | Monitor and network | `email-monitor` + `tracker-reconciler` + main session | `tools/mail_match.py` places portal mails by rule, the model reads the rest; replies classified; weekly referral/recruiter drafts; tracker next actions | a person's reply is told to the candidate first; candidate sends all outreach |
 | 10 | Interview prep | main session (`interview-prep` skill) | one-file pack: company brief, likely questions, evidence-backed answers, salary line | created as soon as a recruiter screen or interview is offered |
 | 11 | Learn | `outcome-analyst` | weekly funnel counts by lead channel, role family and résumé variant | report denominators and cohort dates; propose changes, do not silently tune from small samples |
 | 12 | Profile review (on request) | `profile-refresher` | accuracy review and candidate-approved edits; no activity-only edits | source rules permit the method; every changed section read back |
@@ -81,12 +81,13 @@ python -I tools\cover_letter.py <letters.json>              # 1 page each
   `yes`, `no` or `unknown`, with the exact evidence URL and check date. Check the specific role
   and official country guidance; do not infer from country alone. For Saudi project-management
   roles, check the official HRSD profession scope before applying a localization filter.
+- Before Submit and before any retry, follow [Gmail receipt verification](../docs/RECEIPTS.md). A blank page is an unknown outcome. Stop if verification fails.
 - `Submitted` is written only with a confirmation. Portal acknowledgements are not responses.
 - Stage 9 reads mail; it drafts follow-ups and never sends.
 
 ## Running it
 
-Whole pipeline: stages 1-4 in parallel bots (no browser), then stages 5-8 one job at a time
+Whole pipeline: stages 1-4 in order per opening (parallel across independent openings, no browser), then stages 5-8 one job at a time
 in fit order (deadlines first), then stage 9. Stage 11 runs weekly; stage 12 is on request and
 must follow that site's current access rules. A single stage can be run alone by naming it.
 After a run: append to `RUN_STATE.md`, add new rows to `tools/tracker_index.csv`, commit.
@@ -112,3 +113,5 @@ Three form runs were lost to the usage limit and expired sign-ins. These rules p
 - Two wasted runs in a row on the same job: stop using a bot for that job and do it in the main session.
 - The weekly `outcome-analyst` report adds tokens per submitted application from this file.
 - A bot only has the tools named in its file: a connector (Gmail, Sheets) must be listed there, or the main session does that stage (email-monitor had none on 15 Nov and wasted a run).
+
+Only the coordinator writes tracker changes after rechecking Job IDs and evidence. Hold unverified postings without scoring. Use hunter-strategist for weekly reviews and coverage failures.

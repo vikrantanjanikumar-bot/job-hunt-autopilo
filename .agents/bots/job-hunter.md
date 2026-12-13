@@ -10,3 +10,5 @@
   - `python -I tools/screen_jobs.py` (reading order only)
 - **Output:** `discovery/shortlist_<date>.csv/.md`, `discovery/descriptions_<date>.json`, `discovery/hunt_<date>.md`.
 - **Reply:** At most 10 lines with counts, top postings, and any failed source. Never claim a posting fits before reading its description.
+
+Route each batch with tools/codex_route.py. Report failed sources separately from empty searches. Hand coverage issues to the coordinator for hunter-strategist. Never score or apply.

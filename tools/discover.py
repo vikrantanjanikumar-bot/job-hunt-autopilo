@@ -215,9 +215,9 @@ def score(title, company, location, description, posted, cfg, today):
         if hits(places, loc):
             pts += value
             if value >= 20:
-                reasons.append("Home area" if value >= 25 else "Gujarat")
+                reasons.append("Home area" if value >= 25 else "Preferred region")
             elif value >= 14:
-                reasons.append("Mumbai/Pune/Gulf")
+                reasons.append("Secondary region")
             break
     if hits(cfg["priority_employers"], c):
         pts += 12

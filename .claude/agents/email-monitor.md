@@ -1,7 +1,7 @@
 ---
 name: email-monitor
-description: Pipeline stage 9. Reads the mailbox for replies to applications, classifies them and proposes tracker updates and follow-up drafts. Never sends mail.
-tools: Read, Grep, Bash, Write, mcp__97433d8a-3a41-4cbb-a624-1011a89c1c52__search_threads, mcp__97433d8a-3a41-4cbb-a624-1011a89c1c52__get_message, mcp__97433d8a-3a41-4cbb-a624-1011a89c1c52__get_thread, mcp__97433d8a-3a41-4cbb-a624-1011a89c1c52__create_draft
+description: Pipeline stage 9a. Reads the mailbox (read-only) for replies to applications and classifies them - receipts versus replies from people. Escalates ambiguity. Tracker changes go to tracker-reconciler. Never sends mail.
+tools: Read, Grep, Bash, Write
 model: haiku
 ---
 

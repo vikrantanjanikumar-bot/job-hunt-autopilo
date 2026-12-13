@@ -19,6 +19,17 @@ ROOT = os.path.dirname(HERE)
 PORTALS = ('workday', 'successfactors', 'oracle', 'eightfold', 'linkedin', 'boards', 'other')
 
 
+def degree_choice(policy, options, explanation=False):
+    """Return the portal's original label. Never match on partial words or JD terms."""
+    labels = {" ".join(o.split()).casefold(): o for o in options}
+    for label in [policy["field"], *policy.get("categories", [])]:
+        if label.casefold() in labels:
+            return labels[label.casefold()]
+    if explanation and policy.get("other", "").casefold() in labels:
+        return labels[policy["other"].casefold()] + " / " + policy["field"]
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('job', help='Job ID used for the answer-sheet filenames')
@@ -30,6 +41,8 @@ def main():
     parser.add_argument('--abroad', action='store_true', help='Use the international salary field')
     parser.add_argument('--consent', action='store_true', help='Record consent approved for this job')
     parser.add_argument('--url', default='', help='Canonical application link')
+    parser.add_argument('--degree-option', action='append', help='Repeat for each B.Tech field option')
+    parser.add_argument('--degree-explanation', action='store_true', help='Other allows explanation')
     parsed = parser.parse_args()
     job, employer, role = parsed.job, parsed.employer, parsed.role
     portal, resume, cover = parsed.portal, parsed.resume, parsed.cover
@@ -56,6 +69,10 @@ def main():
     out += ['- %s: %s' % kv for kv in fields.items()]
     out += ['', '## Standard answers']
     out += ['- %s: %s' % kv for kv in facts['standard_answers'].items()]
+    policy = facts.get("degree_policy")
+    if parsed.degree_option:
+        choice = degree_choice(policy, parsed.degree_option, parsed.degree_explanation) if policy else None
+        out.append("- B.Tech selection: " + (choice or "HOLD - no confirmed matching option"))
     out += ['', '## Years of experience by domain']
     out += ['- %s: %s' % kv for kv in facts['domain_years'].items()]
     out += ['', '## Rules']
@@ -72,6 +89,8 @@ def main():
     check = {'job': job, 'employer': employer, 'role': role, 'portal': portal,
              'expect': expect, 'forbid': facts['review_forbid'], 'look': facts['review_look']}
 
+    if policy:
+        check["degree_policy"] = policy
     d = os.path.join(ROOT, 'discovery', 'answers')
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, job + '.md'), 'w', encoding='utf-8', newline='\n') as fh:

@@ -25,6 +25,36 @@ def norm(s):
     return re.sub(r'\s+', ' ', s)
 
 
+def degree_errors(raw, policy):
+    """Check labelled bachelor fields only. A separate diploma must stay separate."""
+    if not policy:
+        return []
+    bachelor = False
+    errors = []
+    lines = [norm(line).strip() for line in raw.splitlines() if line.strip()]
+    for i, line in enumerate(lines):
+        if re.search(r"\b(diploma|associate degree|education \d+)\b", line):
+            bachelor = False
+        if re.search(r"\b(b\.?\s*tech|bachelor(?:'s)?|b\.?\s*e\.)\b", line):
+            bachelor = True
+        if not bachelor:
+            continue
+        field = re.search(r"\b(field of study|major|specialization|branch)\s*[:\-]?\s*(.*)", line)
+        value = (field[2] or (lines[i+1] if i+1 < len(lines) else "")) if field else line
+        if (field or re.search(r"\b(b\.?\s*tech|bachelor|degree)\b", line)) and any(
+                norm(bad) in value for bad in policy.get("reject", [])):
+            errors.append("Conflicting bachelor field: " + value)
+        elif field:
+            allowed = [policy["field"], *policy.get("categories", [])]
+            if value in [norm(x) for x in allowed]:
+                continue
+            if value == norm(policy.get("other", "Other")) and any(
+                    norm(policy["field"]) in x for x in lines[i+1:i+4]):
+                continue
+            errors.append("Verify bachelor field: " + value)
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('job', help='Job ID whose saved answer sheet should be checked')
@@ -51,6 +81,9 @@ def main():
         else:
             fail += 1
             print('MISSING  %-18s expected one of: %s' % (label, ' | '.join(values)))
+    for error in degree_errors(raw, sheet.get("degree_policy")):
+        print("HOLD: " + error)
+        fail += 1
     for bad in sheet['forbid']:
         if norm(bad) in text:
             fail += 1

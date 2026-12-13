@@ -106,10 +106,10 @@ def _decode_b64url(data: str) -> str:
 def _extract_payload_bodies(payload: dict, html_parts: list, text_parts: list) -> None:
     if not isinstance(payload, dict):
         return
-    mime = (payload.get("mimeType") or "").lower()
-    body_data = (payload.get("body") or {}).get("data")
-    if body_data:
-        decoded = _decode_b64url(body_data)
+    mime = (payload.get("mimeType") or payload.get("mime_type") or "").lower()
+    body = payload.get("body") or {}
+    decoded = body.get("content") or _decode_b64url(body.get("data") or body.get("base64_url_content"))
+    if decoded and not payload.get("filename"):
         if "text/html" in mime:
             html_parts.append(decoded)
         elif "text/plain" in mime or not mime:
@@ -186,13 +186,16 @@ def canonicalize_job_url(url: str):
         jk = (qs.get("jk") or qs.get("vjk") or [""])[0].strip()
         if jk:
             return "gmail-alert:indeed", f"https://{host}/viewjob?jk={urllib.parse.quote(jk)}"
-        if "/viewjob" in path or "/rc/clk" in path or "/pagead/clk" in path:
-            return "gmail-alert:indeed", raw
+        # Tracking-only links have no stable vacancy identity.
         return "", ""
 
     if re.fullmatch(r"(?:[a-z0-9-]+\.)*glassdoor\.(?:com|co\.in|co\.uk|ae|ca|de|fr|com\.au|sg|ie|nl)", host):
-        if "/job-listing/" in path.lower() or "joblistingid" in parsed.query.lower():
-            return "gmail-alert:glassdoor", raw
+        listing = next((v[0] for k, v in qs.items() if k.lower() in ("joblistingid", "jl")), "")
+        if listing.isdigit() and (path == "/partner/jobListing.htm" or "/job-listing/" in path.lower()):
+            key = "jobListingId" if path == "/partner/jobListing.htm" else "jl"
+            return "gmail-alert:glassdoor", f"https://{host}{path}?{key}={listing}"
+        if "/job-listing/" in path.lower() and "/api/" not in path.lower():
+            return "gmail-alert:glassdoor", f"https://{host}{path}"
         return "", ""
 
     if (host == "foundit.in" or host.endswith(".foundit.in")) and "/job/" in path.lower():
@@ -287,6 +290,24 @@ def _infer_meta(anchor_text: str, subject: str):
     return title, company, location
 
 
+def linkedin_cards(body):
+    """Join the first three plain-text card lines to the actual vacancy ID."""
+    cards = {}
+    for chunk in re.split(r"(?m)^-{10,}\s*$", body):
+        before, marker, link = chunk.partition("View job:")
+        if not marker or not link.strip():
+            continue
+        site, url = canonicalize_job_url(link.strip().split()[0])
+        if site != "gmail-alert:linkedin":
+            continue
+        lines = before.splitlines()
+        start = next((i + 1 for i, line in enumerate(lines) if "Manage alerts:" in line), 0)
+        fields = [line.strip() for line in lines[start:] if line.strip()][:3]
+        if len(fields) == 3 and all("://" not in field for field in fields):
+            cards[url] = tuple(fields)
+    return cards
+
+
 def extract_rows_from_messages(messages: list, today: dt.date = None) -> list:
     """Extract deduplicated job rows from normalized or raw Gmail alert message dicts."""
     today = today or dt.date.today()
@@ -316,15 +337,27 @@ def extract_rows_from_messages(messages: list, today: dt.date = None) -> list:
             for u in re.findall(r"https?://[^\s<>\"')]+", msg["body"] + "\n" + body_html):
                 candidates.append((u, ""))
 
-        for href, anchor_text in candidates:
-            site, canon = canonicalize_job_url(href)
+        cards = linkedin_cards(msg["body"])
+        candidates.extend((url, card[0]) for url, card in cards.items())
+        # An image and its title often point to the same vacancy. Prefer titled links.
+        candidates.sort(key=lambda pair: not pair[1].strip() or bool(NOISE_TEXT.match(pair[1].strip())))
+        links = [(canonicalize_job_url(href), anchor) for href, anchor in candidates]
+        digest = len({url for (_, url), _ in links if url}) > 1
+        for (site, canon), anchor_text in links:
             if not canon or canon in seen_urls:
                 continue
             if anchor_text and NOISE_TEXT.match(anchor_text.strip()):
                 # Keep single-job alert CTA links (e.g. "Apply Now") only when Subject names the role/employer.
                 if re.search(r"\b\d+\s+more\s+jobs|\bnew\s+jobs\s+for\b", subject, re.I) or not re.search(r"\bat\s+[A-Z]", subject):
                     continue
-            title, company, location = _infer_meta(anchor_text, subject)
+            title, company, location = _infer_meta(anchor_text, "" if digest else subject)
+            if (site in ("gmail-alert:linkedin", "gmail-alert:indeed") and " - " in anchor_text
+                    and not any(sep in anchor_text for sep in (" | ", " · ", " • "))):
+                # These boards use title-only anchors. Hyphens are part of the job title.
+                title = anchor_text.strip()
+                company = location = ""
+            if canon in cards and cards[canon][0].casefold() == title.casefold():
+                title, company, location = cards[canon]
             if not title:
                 continue
             seen_urls.add(canon)
@@ -447,7 +480,7 @@ def self_test() -> None:
     <html><body>
       <a href="https://www.linkedin.com/comm/jobs/view/4498969274?trk=eml-jobs">Project Lead | Rolls-Royce | Bengaluru, India</a>
       <a href="https://www.linkedin.com/comm/jobs/view/4498969274?trk=dup">Apply Now</a>
-      <a href="https://www.naukri.com/job-listings-planning-manager-abc-corp-surat-10-to-15-years-081226001?src=alert">Planning Manager - ABC Corp - Surat</a>
+      <a href="https://www.naukri.com/job-listings-planning-manager-abc-corp-example-city-10-to-15-years-081226001?src=alert">Planning Manager - ABC Corp - Example City</a>
       <a href="https://in.indeed.com/rc/clk?jk=b18d9d09c0b68555&from=ja">Project Engineering Manager at Atlas Copco in Pune</a>
       <a href="https://www.linkedin.com/comm/psettings/email-unsubscribe">Unsubscribe</a>
     </body></html>
@@ -468,7 +501,7 @@ def self_test() -> None:
     assert len(rows) == 3, rows
     assert rows[0]["url"] == "https://www.linkedin.com/jobs/view/4498969274", rows[0]
     assert rows[0]["company"] == "Rolls-Royce" and rows[0]["location"] == "Bengaluru, India", rows[0]
-    assert rows[1]["url"] == "https://www.naukri.com/job-listings-planning-manager-abc-corp-surat-10-to-15-years-081226001", rows[1]
+    assert rows[1]["url"] == "https://www.naukri.com/job-listings-planning-manager-abc-corp-example-city-10-to-15-years-081226001", rows[1]
     assert rows[2]["url"] == "https://in.indeed.com/viewjob?jk=b18d9d09c0b68555", rows[2]
     print("self-test passed (LinkedIn, Naukri, Indeed normalization + dedup + unsubscribe skip)")
 
@@ -496,7 +529,7 @@ def main() -> int:
     health = dst.with_suffix(".health.json")
     query = args.query.strip() or DEFAULT_QUERY.format(days=max(1, args.days))
     origin = str(args.gmail_api or args.input_json or "cli")
-    digest = hashlib.sha256((origin + query).encode()).hexdigest()[:16]
+    digest = hashlib.sha256(("cards-v3:" + origin + query).encode()).hexdigest()[:16]
     checkpoint = dst.parent / f".alert_cache_{digest}.json"
     try:
         if args.gmail_api:

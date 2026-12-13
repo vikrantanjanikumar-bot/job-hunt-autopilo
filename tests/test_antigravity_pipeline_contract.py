@@ -15,12 +15,16 @@ sys.path.insert(0, str(HOOK_DIR))
 import claim_check  # noqa: E402
 import alert_import  # noqa: E402
 import discover  # noqa: E402
+import tracker_preflight
 import guard_submit  # noqa: E402
 import mail_match  # noqa: E402
 import tailor_resume  # noqa: E402
 
 ROLE_NAMES = (
     "job-hunter",
+    "hunter-strategist",
+    "jd-verifier",
+    "tracker-reconciler",
     "fit-scorer",
     "resume-tailor",
     "cover-letter-writer",
@@ -58,12 +62,42 @@ class AntigravityPipelineContractTests(unittest.TestCase):
         self.assertTrue((ROOT / "AGENTS.md").is_file())
         self.assertTrue((ROOT / ".agent" / "workflows" / "job-pipeline.md").is_file())
 
-    def test_all_ten_bots_exist_in_manifest_and_roles(self):
+    def test_tracker_drift_holds(self):
+        row = dict(job_id="J001", role="Manager", employer="Example",
+                   requisition="R123", values={"stage": "Queued"})
+        self.assertTrue(tracker_preflight.matches(row, row.copy()))
+        for change in (dict(job_id="J002"), dict(requisition="R321"), dict(employer="Other"),
+                       dict(values={"stage": "Submitted"}), dict(values={})):
+            self.assertFalse(tracker_preflight.matches(row, dict(row, **change)))
+        self.assertFalse(tracker_preflight.matches({}, {}))
+
+    def test_stale_approval_cannot_suppress_confirmation(self):
+        result = guard_submit.evaluate({"approved": True, "approved_at": "2000-01-01",
+            "toolCall": {"name": "invoke_subagent", "args": {
+                "TypeName": "browser", "Prompt": "Click Submit on this application."}}})
+        self.assertEqual(result.get("decision"), "force_ask")
+
+    def test_verification_precedes_scoring(self):
+        for path in (".agent/workflows/job-pipeline.md",
+                     ".agents/skills/daily-job-run/SKILL.md",
+                     ".agents/skills/job-pipeline/SKILL.md"):
+            text = (ROOT / path).read_text(encoding="utf8")
+            self.assertIn("jd-verifier before fit-scorer", text)
+            self.assertIn("tracker-reconciler", text)
+            self.assertIn("docs/RECEIPTS.md", text)
+
+    def test_all_thirteen_bots_exist_in_manifest_and_roles(self):
         manifest = json.loads(
             (ROOT / ".agents" / "bots" / "bots_manifest.json").read_text(encoding="utf-8")
         )
         bots = {b["name"]: b for b in manifest["bots"]}
+        self.assertEqual(len(manifest["bots"]), 13)
         self.assertEqual(set(bots.keys()), set(ROLE_NAMES))
+        for name in ("jd-verifier", "tracker-reconciler", "hunter-strategist"):
+            for key in ("enable_write_tools", "enable_mcp_tools", "enable_subagent_tools",
+                        "uses_browser_subagent"):
+                self.assertIs(bots[name][key], False)
+            self.assertIn(bots[name]["shared_role"], (ROOT / bots[name]["brief"]).read_text(encoding="utf8"))
         for role in ROLE_NAMES:
             with self.subTest(role=role):
                 self.assertTrue((ROOT / ".agents" / "bots" / f"{role}.md").is_file())
@@ -229,7 +263,7 @@ class AntigravityPipelineContractTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["site"], "jooble")
         cfg = json.loads((TOOLS_DIR / "discover_config.example.json").read_text(encoding="utf-8"))
-        pts, why = discover.score("Project Manager", "Acme Mfg", "Surat", "", dt.date(2026, 12, 8), cfg, dt.date(2026, 12, 8))
+        pts, why = discover.score("Project Manager", "Acme Mfg", "Example City", "", dt.date(2026, 12, 8), cfg, dt.date(2026, 12, 8))
         self.assertIsNotNone(pts)
         self.assertIn("no-desc neutral", why)
 

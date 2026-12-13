@@ -32,7 +32,7 @@ class ScreenJobsTest(unittest.TestCase):
              'industry': 'Information Technology and Services',
              'description': ''},
         ]
-        out = {x['company']: x for x in screen_jobs.screen(jobs, ['Surat'], min_lpa=18)}
+        out = {x['company']: x for x in screen_jobs.screen(jobs, ['Example City'], min_lpa=18)}
         self.assertLess(out['M']['screen'], 50)
         self.assertTrue(any('pay' in b for b in out['M']['blocked']))
         self.assertGreaterEqual(out['N']['screen'], 50)

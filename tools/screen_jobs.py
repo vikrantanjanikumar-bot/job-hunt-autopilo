@@ -20,6 +20,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DISC = os.path.join(ROOT, 'discovery')
 
+P6_LABEL = 'P6 asked (no penalty)'  # informational only: never blocks or caps
 # (pattern, points, label): hard or strong blockers for this profile.
 BLOCKERS = [
     (r'(b\.?e\.?|b\.?tech|degree|graduate)[^.]{0,40}\bcivil', -30, 'civil degree'),
@@ -27,7 +28,8 @@ BLOCKERS = [
     (r'(b\.?e\.?|b\.?tech|degree)[^.]{0,25}\b(mechanical|chemical)\b'
      r'(?![^.]{0,30}(electrical|related|equivalent|any|or ))', -25, 'mech/chem degree'),
     (r'\bpmp\b[^.]{0,30}(mandatory|required|must)', -25, 'PMP required'),
-    (r'primavera p6[^.]{0,30}(mandatory|must|required)', -15, 'P6 required'),
+    # Never skip or mark down a job for Primavera P6 (label kept, 0 points).
+    (r'primavera p6[^.]{0,30}(mandatory|must|required)', 0, P6_LABEL),
     (r'\b(java|python developer|\.net|sap abap|salesforce|scrum master|software development|'
      r'web developer|mobile app|it infrastructure|erp implementation|oracle erp|sap (s/4|fico|mm|sd)|erp project|interior design|real estate|'
      r'residential|high-rise|hotel|retail store|sales target)\b', -25, 'IT/real-estate/sales'),
@@ -139,7 +141,7 @@ def rate(job, preferred=None, min_lpa=None):
     if low_pay:
         score -= 25
         notes.append(low_pay)
-    if any(n not in (PREFERRED_LABEL, 'no description') for n in notes):
+    if any(n not in (PREFERRED_LABEL, 'no description', P6_LABEL) for n in notes):
         score = min(score, 45)  # a named blocker keeps it below the reading line
     return max(0, min(95, score)), notes
 
@@ -152,7 +154,7 @@ def screen(jobs, preferred=None, min_lpa=None):
                     'company': str(j.get('company', '')).strip(),
                     'location': str(j.get('location', '')).strip(), 'site': j.get('site', ''),
                     'url': j.get('url', ''), 'notes': notes, 'has_description': bool(j.get('description')),
-                    'blocked': [n for n in notes if n not in (PREFERRED_LABEL, 'no description')]})
+                    'blocked': [n for n in notes if n not in (PREFERRED_LABEL, 'no description', P6_LABEL)]})
     out.sort(key=lambda r: -r['screen'])
     return out
 

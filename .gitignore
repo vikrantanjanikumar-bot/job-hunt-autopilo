@@ -14,3 +14,5 @@ __pycache__/
 tools/form_facts.json
 tracker.csv
 reports/
+codex_runs/
+ANSWER_LIBRARY.md

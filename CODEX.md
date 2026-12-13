@@ -90,6 +90,9 @@ edited by Codex. This repository does not define a Codex-local agent registry fo
 | Stage | Role brief |
 | --- | --- |
 | Discover vacancies | `pipeline/roles/job-hunter.md` |
+| Review search gaps | `pipeline/roles/hunter-strategist.md` |
+| Verify openings | `pipeline/roles/jd-verifier.md` |
+| Propose tracker updates | `pipeline/roles/tracker-reconciler.md` |
 | Score fit | `pipeline/roles/fit-scorer.md` |
 | Tailor a résumé | `pipeline/roles/resume-tailor.md` |
 | Draft a cover letter | `pipeline/roles/cover-letter-writer.md` |

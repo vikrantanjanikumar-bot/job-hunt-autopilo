@@ -67,15 +67,18 @@ python -m venv .venv
 
 On macOS or Linux, use `.venv/bin/python` instead of `.\.venv\Scripts\python.exe`.
 
-## How the 10 Bots Run in Antigravity
+## How the 13 Bots Run in Antigravity
 
-All 10 bots are registered in `.agents/bots/bots_manifest.json` with Antigravity briefs in
+All 13 bots are registered in `.agents/bots/bots_manifest.json` with Antigravity briefs in
 `.agents/bots/<role>.md` pointing to the shared stage specs in `pipeline/roles/<role>.md`:
 
 | Stage | Bot | Antigravity execution | Model tier |
 |---|---|---|---|
 | 1–2 Hunt & categorise | `job-hunter` | `define_subagent` + `invoke_subagent` (`EnableWriteTools: true`) | `flash` |
-| 4 Verify & match score | `fit-scorer` | `invoke_subagent` (or `run_workflow` parallel fan-out) | `flash` |
+| 2b Strategy | `hunter-strategist` | Coverage failure or weekly review, proposals only | `flash` |
+| 3/9b Tracker | `tracker-reconciler` | Propose changes only | `flash` |
+| 4a Verify | `jd-verifier` | Verify official openings and duplicates | `flash` |
+| 4b Score | `fit-scorer` | Verified evidence only | `flash` |
 | 5a Tailor résumé | `resume-tailor` | `invoke_subagent` (`EnableWriteTools: true`) | `flash` |
 | 5b Write cover letter | `cover-letter-writer` | `invoke_subagent` (`EnableWriteTools: true`) | `flash` |
 | 5c Review documents | `document-reviewer` | `invoke_subagent` (`EnableWriteTools: true`, writes `_docs.md` only) | `flash` |
@@ -156,3 +159,17 @@ The bundled workspace plugin registers a `PreToolUse` hook in
 - Never commit `CLAUDE.md`, `RUN_STATE.md`, `tracker.csv`, `discovery/`, `uploads/`,
   `interviews/`, `reports/`, `tools/form_facts.json`, `tools/resume_content.json`,
   `tools/discover_config.json`, `tools/ats_watch_config.json`, or `tools/tracker_index.csv`.
+
+## Coordinator checks
+
+Use the manifest as configuration, and record actual model availability separately.
+Follow pipeline/roles/job-hunter.md for the five queues and escalation criteria.
+Run verification before scoring each opening. Parallel work may span independent jobs.
+Use tools/tracker_preflight.py immediately before a proposed update with a fresh read
+of the target row. Pass two JSON objects on stdin as expected and current, each with
+job_id, employer, role, requisition (empty if unknown), and values (the old cells).
+Any failure holds the write. Confirm evidence separately and read back after writing.
+
+- Follow the 13 roles in ANTIGRAVITY.md. Run jd-verifier before fit-scorer. Skip empty queues.
+- Only the coordinator writes checked tracker changes. Use tracker-reconciler proposals and hold ID conflicts.
+- Follow docs/RECEIPTS.md before retrying. Missing or ambiguous evidence means hold. Require fresh approval for the specific job.

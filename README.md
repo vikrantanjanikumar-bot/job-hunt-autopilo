@@ -88,7 +88,7 @@ flowchart LR
 | 1 | Hunt | `job-hunter` | new postings from permitted sources, saved alerts and employer feeds |
 | 2 | Categorise | `job-hunter` | role family, region, seniority; noise dropped |
 | 3 | Log | main session | one row per posting in your tracker sheet |
-| 4 | Verify and match score | `fit-scorer` | posting confirmed open and genuine; fit out of 100 with honest blockers |
+| 4 | Verify and match score | `jd-verifier` then `fit-scorer` | posting confirmed open and genuine; fit out of 100 with honest blockers |
 | 5 | Documents | `resume-tailor`, `cover-letter-writer` | 2-page résumé and 1-page letter per job |
 | 6 | Prepare application | `form-filler` | a one-page answer sheet and candidate-ready checklist; browser assistance only where permitted |
 | 7 | Review | `application-reviewer` | review page text compared with the sheet by script, then a check by eye of the screening answers |
@@ -170,7 +170,7 @@ and country-specific eligibility checks, and ranks evidence-backed improvements.
 |---|---|---|
 | **Claude Code** | `CLAUDE.md`, `.claude/skills/`, `.claude/agents/` | **supported**: built and used on a real search |
 | **OpenAI Codex** | `AGENTS.md`, `CODEX.md`, `pipeline/roles/` | supported; uses the portable role briefs and the shared Python tools, not Claude's skills or agents |
-| **Google Antigravity** | `AGENTS.md`, `GEMINI.md`, `ANTIGRAVITY.md`, `.agents/` (skills, 10 bots, safety hook plugin), `.agent/workflows/job-pipeline.md` (run with `/job-pipeline`) | **supported**: uses Antigravity subagents, the built-in `browser` subagent, and the shared Python tools |
+| **Google Antigravity** | `AGENTS.md`, `GEMINI.md`, `ANTIGRAVITY.md`, `.agents/` (skills, 13 bots, safety hook plugin), `.agent/workflows/job-pipeline.md` (run with `/job-pipeline`) | **supported**: uses Antigravity subagents, the built-in `browser` subagent, and the shared Python tools |
 
 All three follow the same tool-neutral files: `pipeline/STAGES.md` (the stages and gates) and
 `pipeline/roles/` (one brief per bot). Claude Code loads `.claude/skills/` and `.claude/agents/`;
@@ -286,7 +286,7 @@ Forms are the expensive stage. These rules came from runs that were cut off by a
 - **Fresh bot, never resumed:** resuming a cut-off bot replays its whole history. Save each page as it is verified so a break loses one page at most.
 - **Per-portal notes:** a bot reads only its portal's section of the portal notes.
 - **Log and budgets:** record every bot run in `tools/bot_usage.csv` and compare with the budgets in `pipeline/STAGES.md`.
-- **Cheaper model for most bots:** hunting, mail, scoring, résumé tailoring, cover letters, review and outcome analysis run on a smaller model (`model: sonnet` in each agent file). Browser work is attended and used only where the site's rules permit it.
+- Claude uses Sonnet for daily discovery, Haiku for mail classification and tracker proposals, and Opus for weekly strategy or coverage failures. Python handles routine routing.
 - **Check guest or account first:** one click shows whether a portal allows a guest application. Start a form bot only when the form is reachable; a bot that only finds a "Create Account" page still costs a full run.
 - **Small follow-ups in the main session:** answering one or two leftover questions is cheaper done directly than by resuming a large bot, which re-reads its whole history.
 - **Simple forms:** prepare candidate-ready answers. The candidate reviews and submits on LinkedIn and Indeed unless the platform expressly authorizes the exact automation.
@@ -331,7 +331,7 @@ CODEX.md                               Codex-only setup, environment and fallbac
 .agents/                               Antigravity rules, 7 skills, 10 bot briefs, and submit-guard plugin
 .agent/                                Antigravity rules and `/job-pipeline` slash workflow
 .claude/skills/                        job-pipeline, daily-job-run, interview-prep, follow-up-and-outcomes (thin wrappers)
-.claude/agents/                        the 10 bots (thin wrappers)
+.claude/agents/                        the 13 bots (thin wrappers)
 tools/discover.py                      search and de-duplicate (JobSpy)
 tools/alert_import.py                  job-alert emails to a file that discover.py can score
 tools/screen_jobs.py                   order new descriptions for reading; not a fit score
@@ -385,3 +385,16 @@ never add personal data: this repository is a sanitized copy of a private workin
 ## 📜 Licence
 
 MIT. No warranty: you are responsible for every application sent in your name.
+
+## Discovery and tracking
+
+Run `python -I tools/codex_route.py discovery/descriptions_<date>.json` with the actual
+file name. Keep generated queues in private `codex_runs/`. See [Hunter](pipeline/roles/job-hunter.md)
+for queue handling and escalation. Configure read-only Gmail access locally or have the
+coordinator provide read-only results. Verify receipts before retrying any submission.
+Only the coordinator writes checked tracker changes.
+
+For a seven-day comparison, log the actual model, measured tokens where available,
+new postings, verified fits above 50, successful scans, failures and interviews by source
+privately. Leave missing observations blank. Compare tokens per relevant vacancy only
+for measured runs with a positive denominator. Report interview counts by cohort.

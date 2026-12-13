@@ -83,6 +83,7 @@ python -I tools/cover_letter.py <letters.json>
   unique password from `tools/portal_vault.py`, email check by `tools/verify_link.py`). Never on
   job boards or networks.
 - A form counts as filled only after every page has been read back and compared with the facts.
+- Before Submit and before any retry, follow [Gmail receipt verification](docs/RECEIPTS.md). A blank page is an unknown outcome. Stop if verification fails.
 - Write "Submitted" only when a confirmation page or email exists.
 - Search politely: low volume, no retry loops, no getting round blocks. The one exception is
   `tools/fetch_posting.py`: after a plain 403 on an employer's job page, and only when that

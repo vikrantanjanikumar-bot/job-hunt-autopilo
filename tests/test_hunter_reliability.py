@@ -153,3 +153,35 @@ class HunterTests(unittest.TestCase):
         rows, health = self.replay([self.job])
         self.assertEqual(rows, [])
         self.assertIn("feed.json: failed", health["warnings"])
+
+    def test_connector_digest_titles_and_companies(self):
+        a, b = ("https://www.linkedin.com/comm/jobs/view/" + n for n in ("123456", "654321"))
+        payload = {"headers": [{"name": "Subject", "value": "Director at First"}], "parts": [
+            {"mime_type": "text/html", "body": {"content":
+                f'<a href="{a}"></a><a href="{a}">Director</a>'
+                f'<a href="{b}"></a><a href="{b}">Lead - Project Planning - DC</a>'}},
+            {"mime_type": "text/plain", "body": {"content":
+                f"Director\nFirst\nEast\nView job: {a}\n----------------\n"
+                f"Lead - Project Planning - DC\nSecond\nWest\nView job: {b}"}}]}
+        rows = mail.extract_rows_from_messages([{"payload": payload}])
+        self.assertEqual([(r["title"], r["company"], r["location"]) for r in rows],
+                         [("Director", "First", "East"), ("Lead - Project Planning - DC", "Second", "West")])
+
+    def test_filter_subscription_and_tracking_urls(self):
+        url = "https://www.glassdoor.com/partner/jobListing.htm?guid=sample&jobListingId=123"
+        self.assertEqual(mail.canonicalize_job_url(url)[1], url.replace("guid=sample&", ""))
+        for link in ["https://www.glassdoor.com/job-listing/api/rjtRedirect?key=sample",
+                     "https://in.indeed.com/pagead/clk?source=sample"]:
+            self.assertEqual(mail.canonicalize_job_url(link), ("", ""))
+
+    def test_existing_alert_formats(self):
+        mail.self_test()
+
+    def test_letter_date_does_not_authorize_body_claim(self):
+        import claim_check
+        def numbers(text):
+            return [f for f in claim_check.check("", text, {}, {}, []) if f[0] == "number"]
+        header = "Applicant\nContact\n13 December 2026\nHiring team\n"
+        self.assertFalse(numbers(header))
+        self.assertTrue(numbers(header + "Led 13 projects."))
+        self.assertTrue(numbers("31 February 2026"))

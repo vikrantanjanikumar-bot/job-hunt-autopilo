@@ -119,6 +119,22 @@ def check(resume_text, letter_text, content, facts, not_held, name=""):
         if len(s.split()) >= 6 and not approved(s, corpus_text, corpus_items):
             flags.append(("new wording", "résumé sentence not in the approved wording", s))
 
+    # A standalone date in the generated letter header is not a career claim.
+    # Never add date numbers to the approved corpus for the rest of the letter.
+    from datetime import datetime
+    lines = letter_text.splitlines()
+    header = [i for i, line in enumerate(lines) if line.strip()][:3]
+    for i in header:
+        line = lines[i].strip()
+        if not re.fullmatch(r"\d{1,2} [A-Za-z]+ \d{4}", line):
+            continue
+        try:
+            datetime.strptime(line, "%d %B %Y")
+        except ValueError:
+            continue
+        lines[i] = ""
+        break
+    letter_text = "\n".join(lines)
     for label, text in (("résumé", resume_text), ("letter", letter_text)):
         for s in sentences(text):
             for n in NUMBER.findall(s):
