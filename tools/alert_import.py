@@ -1,8 +1,9 @@
 """Convert job-alert emails into normalized JSON for ``tools/discover.py --extra``.
 
-Reads either:
+Reads one of:
   1. A saved JSON file of emails (``[{"subject", "from", "date", "body"|"html"}, ...]`` or Gmail API JSON)
   2. Live Gmail alert emails via ``--from-gmail`` using the installed ``gmail`` CLI (read-only)
+  3. Paginated Gmail via --gmail-api with an existing private read-only OAuth file
 
 Usage:
     python -I tools/alert_import.py --from-gmail --days 7
@@ -13,6 +14,8 @@ Outputs ``discovery/extra_alerts_<date>.json`` with keys expected by
 ``python -I tools/discover.py --extra <file>``.
 """
 import argparse
+import hashlib
+import tempfile
 import base64
 import datetime as dt
 import email.utils
@@ -150,8 +153,13 @@ def canonicalize_job_url(url: str):
     raw = html_lib.unescape((url or "").strip())
     if not raw.startswith(("http://", "https://")) or NOISE_URL.search(raw):
         return "", ""
-    parsed = urllib.parse.urlparse(raw)
-    host = parsed.netloc.lower()
+    try:
+        parsed = urllib.parse.urlparse(raw)
+        host = (parsed.hostname or "").lower()
+    except ValueError:
+        return "", ""
+    if parsed.username is not None:
+        return "", ""
     path = parsed.path or ""
     qs = urllib.parse.parse_qs(parsed.query)
 
@@ -162,19 +170,19 @@ def canonicalize_job_url(url: str):
             if inner[1]:
                 return inner
 
-    if "linkedin.com" in host:
+    if (host == "linkedin.com" or host.endswith(".linkedin.com")):
         m = re.search(r"/(?:comm/)?jobs/view/(\d+)", path)
         if m:
             return "gmail-alert:linkedin", f"https://www.linkedin.com/jobs/view/{m.group(1)}"
         return "", ""
 
-    if "naukri.com" in host and "/job-listings-" in path.lower():
+    if (host == "naukri.com" or host.endswith(".naukri.com")) and "/job-listings-" in path.lower():
         return "gmail-alert:naukri", f"https://www.naukri.com{path}"
 
-    if "naukrigulf.com" in host and "-jid-" in path.lower():
+    if (host == "naukrigulf.com" or host.endswith(".naukrigulf.com")) and "-jid-" in path.lower():
         return "gmail-alert:naukrigulf", f"https://www.naukrigulf.com{path}"
 
-    if "indeed.com" in host:
+    if (host == "indeed.com" or host.endswith(".indeed.com")):
         jk = (qs.get("jk") or qs.get("vjk") or [""])[0].strip()
         if jk:
             return "gmail-alert:indeed", f"https://{host}/viewjob?jk={urllib.parse.quote(jk)}"
@@ -182,12 +190,12 @@ def canonicalize_job_url(url: str):
             return "gmail-alert:indeed", raw
         return "", ""
 
-    if "glassdoor." in host:
+    if re.fullmatch(r"(?:[a-z0-9-]+\.)*glassdoor\.(?:com|co\.in|co\.uk|ae|ca|de|fr|com\.au|sg|ie|nl)", host):
         if "/job-listing/" in path.lower() or "joblistingid" in parsed.query.lower():
             return "gmail-alert:glassdoor", raw
         return "", ""
 
-    if "foundit.in" in host and "/job/" in path.lower():
+    if (host == "foundit.in" or host.endswith(".foundit.in")) and "/job/" in path.lower():
         return "gmail-alert:foundit", f"https://www.foundit.in{path}"
 
     # Shine alerts link to individual jobs; exclude category/search and account pages.
@@ -197,18 +205,18 @@ def canonicalize_job_url(url: str):
             return "gmail-alert:shine", f"https://www.shine.com{path.rstrip('/')}"
         return "", ""
 
-    if "iimjobs.com" in host and "/j/" in path.lower():
+    if (host == "iimjobs.com" or host.endswith(".iimjobs.com")) and "/j/" in path.lower():
         return "gmail-alert:iimjobs", f"https://www.iimjobs.com{path}"
 
-    if "myworkdayjobs.com" in host and "/job/" in path.lower():
+    if (host == "myworkdayjobs.com" or host.endswith(".myworkdayjobs.com")) and "/job/" in path.lower():
         return "gmail-alert:workday", f"https://{host}{path}"
-    if "greenhouse.io" in host and "/jobs/" in path.lower():
+    if (host == "greenhouse.io" or host.endswith(".greenhouse.io")) and "/jobs/" in path.lower():
         return "gmail-alert:greenhouse", f"https://{host}{path}"
-    if "jobs.lever.co" in host and path.count("/") >= 2:
+    if (host == "jobs.lever.co" or host.endswith(".jobs.lever.co")) and path.count("/") >= 2:
         return "gmail-alert:lever", f"https://{host}{path}"
-    if "jobs.ashbyhq.com" in host and path.count("/") >= 2:
+    if (host == "jobs.ashbyhq.com" or host.endswith(".jobs.ashbyhq.com")) and path.count("/") >= 2:
         return "gmail-alert:ashby", f"https://{host}{path}"
-    if "successfactors" in host and ("jobReqId" in parsed.query or "career_job_req_id" in parsed.query):
+    if re.fullmatch(r"(?:[a-z0-9-]+\.)*(?:successfactors\.(?:com|eu|cn)|sapsf\.(?:com|eu))", host) and ("jobReqId" in parsed.query or "career_job_req_id" in parsed.query):
         return "gmail-alert:successfactors", raw
 
     return "", ""
@@ -222,7 +230,7 @@ def _parse_email_date(date_str: str, fallback_date: dt.date) -> str:
                 return parsed.date().isoformat()
         except Exception:
             pass
-    return fallback_date.isoformat()
+    return ""
 
 
 def _infer_meta(anchor_text: str, subject: str):
@@ -288,7 +296,7 @@ def extract_rows_from_messages(messages: list, today: dt.date = None) -> list:
             continue
         msg = _normalize_message(raw)
         subject = msg["subject"]
-        posted = _parse_email_date(msg["date"], today)
+        received = _parse_email_date(msg["date"], today)
         body_html = msg["html"] or msg["body"]
         if "=3D" in body_html and "<a " not in body_html.lower():
             try:
@@ -325,7 +333,8 @@ def extract_rows_from_messages(messages: list, today: dt.date = None) -> list:
                 "title": title,
                 "company": company,
                 "location": location,
-                "posted": posted,
+                "posted": "",
+                "alert_received": received,
                 "url": canon,
                 "description": "",
                 "search": f"alert: {subject[:80]}",
@@ -333,7 +342,82 @@ def extract_rows_from_messages(messages: list, today: dt.date = None) -> list:
     return rows
 
 
-def fetch_from_gmail(days: int = 7, max_msgs: int = 25, query: str = "") -> list:
+def write_json(path, data):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    Path(f.name).replace(path)
+
+
+def gmail_pages(service, query, limit=0):
+    """List IDs across the full rolling window. Never assume the first page is complete."""
+    token, tokens, ids = None, set(), set()
+    while True:
+        result = service.list(userId="me", q=query, pageToken=token, maxResults=100).execute()
+        for item in result.get("messages", []):
+            if item["id"] not in ids:
+                ids.add(item["id"])
+                yield item["id"]
+                if limit and len(ids) >= limit:
+                    return
+        token = result.get("nextPageToken")
+        if not token:
+            return
+        if token in tokens:
+            raise RuntimeError("Repeated Gmail page token")
+        tokens.add(token)
+
+
+def api_messages(service, query, limit):
+    for mid in gmail_pages(service, query, limit):
+        yield mid, lambda mid=mid: service.get(userId="me", id=mid, format="full").execute()
+
+
+def import_window(items, checkpoint):
+    # Keep parsed results, never raw mail. Commit each completed message so a
+    # failed page can be retried without downloading the same bodies again.
+    cache = json.loads(checkpoint.read_text(encoding="utf8")) if checkpoint.exists() else {}
+    active, rows = {}, {}
+    stats = dict(messages=0, cached=0, no_links=0, duplicates=0, sources={})
+    for mid, read in items:
+        key = hashlib.sha256(str(mid).encode()).hexdigest()
+        if key in active:
+            continue
+        if key in cache:
+            stats["cached"] += 1
+        else:
+            msg = read()
+            if not isinstance(msg, dict) or not any(k in msg for k in ("payload", "body", "html")):
+                raise ValueError("Expected full messages, not just IDs or snippets")
+            parsed = extract_rows_from_messages([msg])
+            cache[key] = parsed
+            write_json(checkpoint, cache)
+        active[key] = cache[key]
+        stats["messages"] += 1
+        if not active[key]:
+            stats["no_links"] += 1
+        for row in active[key]:
+            if row["url"] in rows:
+                stats["duplicates"] += 1
+                continue
+            rows[row["url"]] = row
+            source = row["site"]
+            stats["sources"][source] = stats["sources"].get(source, 0) + 1
+    stats["unique_links"] = len(rows)
+    return list(rows.values()), stats, active
+
+
+def fetch_from_gmail(days: int = 7, max_msgs: int = 0, query: str = "") -> list:
+    # Legacy CLI only exposes --max. Widen until it returns a short window.
+    size = max_msgs or 100
+    while True:
+        messages = _cli_read(days, size, query)
+        if max_msgs or len(messages) < size:
+            return messages
+        size *= 2
+
+
+def _cli_read(days, max_msgs, query):
     gmail_bin = shutil.which("gmail")
     if not gmail_bin:
         raise RuntimeError("gmail CLI not found on PATH; export alert JSON or connect the Gmail plugin.")
@@ -347,11 +431,15 @@ def fetch_from_gmail(days: int = 7, max_msgs: int = 25, query: str = "") -> list
         check=False,
     )
     if proc.returncode != 0:
-        raise RuntimeError(f"gmail CLI exited {proc.returncode}: {(proc.stderr or proc.stdout).strip()[:200]}")
+        raise RuntimeError(f"gmail CLI exited {proc.returncode}")
     data = json.loads(proc.stdout or "[]")
+    if isinstance(data, dict) and (data.get("nextPageToken") or data.get("next_page_token")):
+        raise RuntimeError("CLI returned a partial page. Use --gmail-api for page tokens.")
     if isinstance(data, dict) and isinstance(data.get("messages"), list):
         return data["messages"]
-    return data if isinstance(data, list) else []
+    if not isinstance(data, list):
+        raise ValueError("Unexpected Gmail response")
+    return data
 
 
 def self_test() -> None:
@@ -390,35 +478,58 @@ def main() -> int:
     ap.add_argument("input_json", nargs="?", help="Saved alert emails JSON file")
     ap.add_argument("--from-gmail", action="store_true", help="Read recent job-alert emails via gmail CLI")
     ap.add_argument("--days", type=int, default=7, help="Look back N days with --from-gmail (default: 7)")
-    ap.add_argument("--max", type=int, default=25, dest="max_msgs", help="Max emails to read via --from-gmail")
+    ap.add_argument("--max", type=int, default=0, dest="max_msgs", help="Max emails to read via --from-gmail")
     ap.add_argument("--query", default="", help="Custom Gmail search query when using --from-gmail")
     ap.add_argument("--out", default="", help="Output JSON path (default: discovery/extra_alerts_<date>.json)")
     ap.add_argument("--test", action="store_true", help="Run offline self-test and exit")
+    ap.add_argument("--gmail-api", type=Path, help="Private authorized-user OAuth file for read-only Gmail")
     args = ap.parse_args()
 
     if args.test:
         self_test()
         return 0
 
-    if args.from_gmail:
-        try:
-            messages = fetch_from_gmail(args.days, args.max_msgs, args.query)
-        except Exception as exc:
-            sys.stderr.write(f"{exc}\n")
-            return 1
-    elif args.input_json:
-        raw = json.loads(Path(args.input_json).read_text(encoding="utf-8"))
-        messages = raw.get("messages", []) if isinstance(raw, dict) else raw
-    else:
-        ap.error("provide an input JSON file or pass --from-gmail (or --test)")
-        return 2
-
+    if sum(map(bool, (args.input_json, args.from_gmail, args.gmail_api))) != 1 or args.max_msgs < 0:
+        ap.error("Choose one mail source and a nonnegative --max")
     today = dt.date.today()
-    rows = extract_rows_from_messages(messages, today)
-    OUT.mkdir(exist_ok=True)
-    dst = Path(args.out) if args.out else (OUT / f"extra_alerts_{today.isoformat()}.json")
-    dst.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"Extracted {len(rows)} unique job link(s) from {len(messages)} email(s) -> {dst}")
+    dst = Path(args.out) if args.out else OUT / f"extra_alerts_{today.isoformat()}.json"
+    health = dst.with_suffix(".health.json")
+    query = args.query.strip() or DEFAULT_QUERY.format(days=max(1, args.days))
+    origin = str(args.gmail_api or args.input_json or "cli")
+    digest = hashlib.sha256((origin + query).encode()).hexdigest()[:16]
+    checkpoint = dst.parent / f".alert_cache_{digest}.json"
+    try:
+        if args.gmail_api:
+            from google.oauth2.credentials import Credentials
+            from googleapiclient.discovery import build
+            creds = Credentials.from_authorized_user_file(
+                str(args.gmail_api), ["https://www.googleapis.com/auth/gmail.readonly"])
+            service = build("gmail", "v1", credentials=creds, cache_discovery=False).users().messages()
+            items = api_messages(service, query, args.max_msgs)
+        else:
+            if args.from_gmail:
+                messages = fetch_from_gmail(args.days, args.max_msgs, query)
+            else:
+                raw = json.loads(Path(args.input_json).read_text(encoding="utf-8-sig"))
+                if isinstance(raw, dict) and (raw.get("nextPageToken") or raw.get("next_page_token")):
+                    raise ValueError("Incomplete export. Combine all pages first.")
+                messages = raw["messages"] if isinstance(raw, dict) else raw
+            if not isinstance(messages, list):
+                raise ValueError("Expected a list of messages")
+            items = ((json.dumps(m, sort_keys=True), lambda m=m: m)
+                     for m in messages[:args.max_msgs or None])
+        rows, stats, active = import_window(items, checkpoint)
+        stats["status"] = ("limited" if args.max_msgs and stats["messages"] >= args.max_msgs
+                           else "empty" if not rows else "review" if stats["no_links"] else "ok")
+        write_json(dst, rows)
+        write_json(health, stats)
+        write_json(checkpoint, active)
+    except Exception as exc:
+        write_json(health, {"status": "failed", "reason": type(exc).__name__})
+        detail = str(exc) if type(exc) in (RuntimeError, ValueError, ModuleNotFoundError) else type(exc).__name__
+        sys.stderr.write(f"Mail import failed: {detail}. Retry with the same input.\n")
+        return 1
+    print(f"{stats['status']}: {len(rows)} unique jobs from {stats['messages']} emails -> {dst}")
     return 0
 
 

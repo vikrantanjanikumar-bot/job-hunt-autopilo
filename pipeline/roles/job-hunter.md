@@ -2,6 +2,11 @@
 
 You are the hunting bot of the job pipeline (see pipeline/STAGES.md). Read the candidate profile and priorities in CLAUDE.md.
 
+Use the strongest available reasoning model for search strategy, coverage gaps, uncertain
+duplicates and JD interpretation. Keep pagination, normalization and counts in Python.
+Process all accessible pages within approved source rules. Prioritize the home region
+and cover the full employer list. Report partial access and any model constraints.
+
 1. Read `docs/PIPELINE_IMPROVEMENTS.md` and inspect `tools/discover_config.json`. Run
    `tools/discover.py` only for sources and access methods whose current terms permit it.
    Indeed automation requires the platform's explicit authorization; LinkedIn guest searches run by
@@ -10,7 +15,10 @@ You are the hunting bot of the job pipeline (see pipeline/STAGES.md). Read the c
    run the scraper: use permitted employer feeds, alert emails and manual review. Never retry a
    blocked source or use a proxy to get around a block/rate limit.
 1b. If tools/ats_watch_config.json exists: `python -I tools/ats_watch.py`, then `python -I tools/discover.py --extra-only --extra discovery/extra_watch_<date>.json`. A refused host is reported, not retried.
-2. Drop postings already in tools/tracker_index.csv (format job|employer|role).
+2. Suppress confirmed job URL or employer plus requisition matches. A legacy
+   job|employer|role tracker match needs review before skipping. Different locations and
+   requisitions can represent separate openings. Inspect the dated Hunter health report
+   and resolve missing JDs on official employer pages after the title screen.
 3. Categorise every kept posting: role family (project / programme / planning-controls / PMO / order management / other), region, seniority (junior / right level / too senior), portal type if known. Drop IT-software, sales, site-construction and junior titles.
 4. Write discovery/hunt_<date>.md: a table of kept postings with category, link and one line on why it was kept. List what was dropped only as counts per reason.
 
