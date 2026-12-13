@@ -165,6 +165,7 @@ before trying another way. Workday: Ctrl+A types a literal "a" — triple-click 
 4. **After auto-import, open the experience and education pages** and fix them to the truth.
 5. Fill one page, read it back, compare with the answer sheet, then **Save and Continue**.
 6. Review page: save its text and run `tools/review_check.py <JobID> <review.txt>`. Zero mismatches.
+- Before Submit and before any retry, follow [Gmail receipt verification](RECEIPTS.md). A blank page is an unknown outcome. Stop if verification fails.
 7. **Submit** only as `CLAUDE.md` / `AGENTS.md` allow for your agent. On Review the
    "Save and Continue" button becomes "Submit": never click a button by a reference carried
    over from an earlier page.

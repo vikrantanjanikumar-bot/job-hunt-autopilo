@@ -81,6 +81,7 @@ python -I tools\cover_letter.py <letters.json>              # 1 page each
   `yes`, `no` or `unknown`, with the exact evidence URL and check date. Check the specific role
   and official country guidance; do not infer from country alone. For Saudi project-management
   roles, check the official HRSD profession scope before applying a localization filter.
+- Before Submit and before any retry, follow [Gmail receipt verification](../docs/RECEIPTS.md). A blank page is an unknown outcome. Stop if verification fails.
 - `Submitted` is written only with a confirmation. Portal acknowledgements are not responses.
 - Stage 9 reads mail; it drafts follow-ups and never sends.
 
