@@ -75,9 +75,42 @@ python -I tools/alert_import.py --from-gmail --days 7
 python -I tools/discover.py --extra-only --extra discovery/extra_alerts_<date>.json
 ```
 
-Use the actual output filename printed by the importer. Live Gmail import requires the installed
-Gmail CLI and authorized account access; otherwise supply saved email JSON as documented in the
-script. Run from the private workspace with the required config and tracker present.
+Use the actual printed filename. The CLI route expands the requested window until it
+gets a short response. A CLI with a hidden provider cap cannot prove full coverage.
+For true page tokens and incremental body reads, install the optional google-api-python-client
+and google-auth packages and use an existing read-only authorized-user file stored outside Git:
+
+    python -I tools/alert_import.py --gmail-api <private-oauth-file> --days 7
+
+Re-list the overlapping window, extending it after downtime. Reuse the same output directory
+when retrying. Parsed rows are checkpointed by message hash, including empty results.
+A failed read marks the output failed so discovery skips stale data. A manual --max
+is a diagnostic limit. Alternatively, use a read-only connector to page to exhaustion
+and supply a single JSON array of full alert messages. Keep all inputs, caches and
+reports private. Never paste credentials or codes into a command or report.
+
+## Check coverage
+
+Use --employers on discover.py to include verified Greenhouse, Lever and Ashby feeds
+from ats_watch_config.json. Do not also import a separate watcher run for the same feeds.
+Workday entries without supported feeds remain explicit gaps. results_per_search is a page size.
+A provider that repeats a page stops that search. The LinkedIn guest cap still applies.
+The default shortlist includes all eligible rows. Use --limit only for a preview.
+
+After a title passes, short or absent descriptions can trigger an employer page read.
+Install beautifulsoup4 and requests for this step. Supported public ATS hosts are enabled.
+Add only approved, exact employer hostnames in employer_jd_hosts in discover_config.json.
+Reads require HTTPS, respect robots restrictions, and never follow redirects. When a
+single structured JobPosting is unavailable, review the employer page manually.
+Use --extra-only --offline to replay saved data without making requests.
+
+Read hunter_health_<stamp>.md or its JSON companion for input counts, failures,
+exclusions, JD status, unknown dates and employer mentions. Mentions do not establish
+that the employer site was checked. The latest private discovery/company_portal_watchlist*.csv
+can extend priority_employers using its employer column. The companion .health.json of an alert export
+distinguishes messages with no recognized links from real job counts.
+Review possible reposts before applying. The optional tracker fields location,
+requisition_id and url improve identity checks without changing the three required fields.
 
 For each lead, retain the source board, email/message reference, title, employer, location,
 canonical URL and first-seen time when available. Keep first-seen/email time separate from the

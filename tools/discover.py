@@ -7,13 +7,13 @@ Options:
     --hours N         look back N hours (default: hours_old in discover_config.json)
     --sites a,b       only these sites (indeed, naukri, linkedin, glassdoor)
     --max-searches N  stop after N searches (for a quick test)
-    --limit N         max postings in markdown shortlist and seen update (default: shortlist_size)
+    --limit N         max postings in markdown shortlist and seen update (default: all)
     --jooble          also run jooble_searches using JOOBLE_API_KEY env var (optional licensed API)
     --all             list postings already shown in an earlier shortlist too
 
 What it does: runs the searches in tools\\discover_config.json through JobSpy, drops
 titles that are clearly not project/programme/planning roles, gives each posting a
-rough 0-100 pre-score (title, location, employer, domain words, freshness), removes
+rough 0-100 pre-score (title, location, employer, domain words, freshness), flags
 postings that look like rows already in the tracker (tools\\tracker_index.csv) and
 writes discovery\\shortlist_<date>.md and .csv. Same-day reruns get a numeric suffix so
 earlier results are preserved.
@@ -33,6 +33,7 @@ import argparse
 import csv
 import datetime as dt
 import difflib
+from collections import Counter, defaultdict
 import json
 import logging
 import os
@@ -41,7 +42,12 @@ import ssl
 import time
 import urllib.error
 import urllib.request
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hunter
+from jd_check import hard_flags  # noqa: E402  (hard-requirement flags)
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
@@ -148,15 +154,23 @@ def load_tracker():
     if path.exists():
         with path.open(encoding="utf-8") as fh:
             for row in csv.DictReader(fh, delimiter="|"):
-                rows.append((row["job"], norm_company(row["employer"]), norm(row["role"])))
+                rows.append((row["job"], norm_company(row["employer"]), norm(row["role"]), row))
     return rows
 
 
-def in_tracker(company, title, tracker):
+def in_tracker(company, title, tracker, candidate=None):
     comp, ttl = norm_company(company), norm(title)
-    if not comp or not ttl:
-        return ""
-    for job, t_comp, t_ttl in tracker:
+    possible = ""
+    urls = hunter.identity(candidate) if candidate else set()
+    for job, t_comp, t_ttl, *details in tracker:
+        other = details[0] if details else {}
+        if urls.intersection(hunter.identity(other)):
+            return job
+        if not comp or not ttl:
+            continue
+        if candidate and comp == t_comp and hunter.requisition(candidate):
+            if hunter.requisition(candidate) == hunter.requisition(other):
+                return job
         same_comp = comp == t_comp or (
             min(len(comp), len(t_comp)) >= 3
             and (f" {comp} " in f" {t_comp} " or f" {t_comp} " in f" {comp} "))
@@ -164,8 +178,11 @@ def in_tracker(company, title, tracker):
             continue
         if ttl == t_ttl or (min(len(ttl), len(t_ttl)) >= 8 and (ttl in t_ttl or t_ttl in ttl)) \
                 or difflib.SequenceMatcher(None, ttl, t_ttl).ratio() >= 0.8:
-            return job
-    return ""
+            if not candidate:
+                return job
+            if hunter.compare(candidate, other) != "distinct":
+                possible = possible or "review " + job
+    return possible
 
 
 def score(title, company, location, description, posted, cfg, today):
@@ -175,6 +192,8 @@ def score(title, company, location, description, posted, cfg, today):
     loc = f" {location.lower()} "
     if hits(cfg["current_employer"], c):
         return None, "current employer"
+    if hits(cfg.get("employer_exclude", []), c):
+        return None, "IT-services employer"
     bad = hits(cfg["title_exclude"], t)
     if bad:
         return None, f"excluded title word: {bad[0].strip()}"
@@ -211,7 +230,7 @@ def score(title, company, location, description, posted, cfg, today):
         # Keep description-less boards (e.g. Naukri/LinkedIn) competitive with Indeed snippets.
         pts += 4
         reasons.append("no-desc neutral")
-    if posted:
+    if posted and posted <= today:
         age = (today - posted).days
         pts += 8 if age <= 1 else 5 if age <= 3 else 2 if age <= 7 else 0
     return max(0, min(100, pts)), "; ".join(reasons)
@@ -301,7 +320,7 @@ def parse_jooble(data, search_label, today):
             salary=clean(item.get("salary")),
             max_annual_inr=None,
             description=clean(item.get("snippet")),
-            posted=parse_posted(clean(item.get("updated")), today),
+            posted=None,  # update time is not a publication date
             search=search_label,
         ))
     return out
@@ -339,7 +358,7 @@ def main():
     ap.add_argument("--sites", default="")
     ap.add_argument("--max-searches", type=int, default=0)
     ap.add_argument("--limit", type=int, default=0,
-                    help="max rows in shortlist_<date>.md and seen.json (default: shortlist_size)")
+                    help="max rows in shortlist_<date>.md and seen.json (default: all)")
     ap.add_argument("--jooble", action="store_true",
                     help="also query jooble_searches using JOOBLE_API_KEY env var")
     ap.add_argument("--all", action="store_true")
@@ -349,10 +368,14 @@ def main():
     ap.add_argument("--extra-only", action="store_true", help="skip the JobSpy searches")
     ap.add_argument("--international", action="store_true",
                     help="also run international_searches (Nordics, Netherlands, Switzerland, ...)")
+    ap.add_argument("--employers", action="store_true", help="include all configured documented ATS feeds")
+    ap.add_argument("--offline", action="store_true", help="skip employer JD reads with --extra-only")
     args = ap.parse_args()
+    if args.offline and args.employers:
+        ap.error("--offline cannot fetch --employers")
+    if args.offline and not args.extra_only:
+        ap.error("--offline needs --extra-only")
 
-    from jobspy import scrape_jobs
-    import pandas as pd
 
     config_path = TOOLS / "discover_config.json"
     if not config_path.exists():
@@ -372,6 +395,9 @@ def main():
         searches = searches[:args.max_searches]
     if args.extra_only:
         searches = []
+    if searches:
+        from jobspy import scrape_jobs
+        import pandas as pd
     today = dt.date.today()
     tracker = load_tracker()
     OUT.mkdir(exist_ok=True)
@@ -379,6 +405,39 @@ def main():
     seen = json.loads(seen_path.read_text(encoding="utf-8")) if seen_path.exists() else {}
 
     found, failures, fails_by_site = {}, [], {}
+    sources, skipped, jd = Counter(), Counter(), Counter()
+    mail = {}
+    warnings = []
+    if li_note:
+        warnings.append(li_note)
+
+    def collect(row):
+        site = row["site"]
+        sources[site] += 1
+        if not row["url"] or not row["title"]:
+            skipped["missing title or URL"] += 1
+            return
+        try:
+            key = hunter.canonical(row["url"])
+            if row.get("direct_url"):
+                try:
+                    hunter.canonical(row["direct_url"])
+                except ValueError:
+                    row["direct_url"] = ""
+                    warnings.append(f"{site}: invalid employer link")
+        except ValueError:
+            skipped["invalid URL"] += 1
+            return
+        if key in found:
+            skipped["same URL"] += 1
+            existing = found[key]
+            for field in ("company", "location", "posted", "description", "direct_url",
+                          "alert_received", "requisition_id"):
+                if not existing.get(field) and row.get(field):
+                    existing[field] = row[field]
+            return
+        found[key] = row
+
     for i, s in enumerate(searches, 1):
         site = s["site"]
         if fails_by_site.get(site, 0) >= 2:
@@ -392,35 +451,32 @@ def main():
         jobspy_logger = logging.getLogger("jobspy")
         jobspy_logger.addHandler(error_capture)
         try:
-            df = scrape_jobs(**kw)
-        except Exception as exc:  # noqa: BLE001 - keep going with the other searches
-            jobspy_logger.removeHandler(error_capture)
+            for df in hunter.search_pages(scrape_jobs, kw, error_capture, cfg["pause_seconds"], warnings):
+                say(f"[{i}/{len(searches)}] {site}: {len(df)} rows")
+                for _, r in df.iterrows():
+                    posted = pd.to_datetime(r.get("date_posted"), errors="coerce")
+                    collect(extract_jobspy_row(r, site, f"{s['term']} / {s['location']}",
+                                               None if pd.isna(posted) else posted.date()))
+            fails_by_site[site] = 0
+        except Exception as exc:
             fails_by_site[site] = fails_by_site.get(site, 0) + 1
-            failures.append(f"{site}: '{s['term']}' / {s['location']}: {type(exc).__name__}: {str(exc)[:120]}")
-            say(f"[{i}/{len(searches)}] {site:8} {s['term']} / {s['location']}: FAILED")
-            time.sleep(cfg["pause_seconds"])
-            continue
+            failures.append(f"{site}: search {i} failed ({type(exc).__name__})")
         finally:
-            if error_capture in jobspy_logger.handlers:
-                jobspy_logger.removeHandler(error_capture)
-        if error_capture.messages:
-            fails_by_site[site] = fails_by_site.get(site, 0) + 1
-            detail = error_capture.messages[0][:120]
-            failures.append(f"{site}: '{s['term']}' / {s['location']}: JobSpy error: {detail}")
-            say(f"[{i}/{len(searches)}] {site:8} {s['term']} / {s['location']}: FAILED (JobSpy error)")
+            jobspy_logger.removeHandler(error_capture)
             time.sleep(cfg["pause_seconds"])
-            continue
-        fails_by_site[site] = 0
-        say(f"[{i}/{len(searches)}] {site:8} {s['term']} / {s['location']}: {len(df)} rows")
-        for _, r in df.iterrows():
-            url = clean(r.get("job_url"))
-            if url and url not in found:
-                posted = pd.to_datetime(r.get("date_posted"), errors="coerce")
-                found[url] = extract_jobspy_row(
-                    r, site, f"{s['term']} / {s['location']}",
-                    None if pd.isna(posted) else posted.date(),
-                )
-        time.sleep(cfg["pause_seconds"])
+
+    feeds = {}
+    config = TOOLS / "ats_watch_config.json"
+    if config.exists():
+        try:
+            for row in hunter.employer_feeds(config, today, args.employers, feeds):
+                row["posted"] = parse_posted(clean(row["posted"]), today)
+                row["search"] = "employer feed"
+                collect(row)
+        except (ValueError, OSError, TypeError, KeyError) as exc:
+            failures.append(f"employer config: {type(exc).__name__}")
+    elif args.employers:
+        failures.append("missing ats_watch_config.json")
 
     if args.jooble and not args.extra_only:
         api_key = os.environ.get("JOOBLE_API_KEY", "").strip() or clean(cfg.get("jooble_api_key"))
@@ -430,70 +486,172 @@ def main():
             failures.extend(j_errs)
             say(f"jooble: {len(j_rows)} rows from {len(j_searches)} searches")
             for row in j_rows:
-                if row["url"] not in found:
-                    found[row["url"]] = row
+                collect(row)
+            if not j_rows:
+                warnings.append("jooble: no rows")
         elif args.jooble:
-            say("jooble: skipped (set JOOBLE_API_KEY env var and jooble_searches in discover_config.json)")
+            warnings.append("jooble: skipped (set JOOBLE_API_KEY env var and jooble_searches in discover_config.json)")
 
     for extra in args.extra:
-        rows = json.loads(Path(extra).read_text(encoding="utf-8"))
-        say(f"extra {Path(extra).name}: {len(rows)} postings")
+        try:
+            sidecar = Path(extra).with_suffix(".health.json")
+            if sidecar.exists():
+                stats = json.loads(sidecar.read_text(encoding="utf8"))
+                mail[Path(extra).name] = stats
+                if stats.get("status") != "ok":
+                    warnings.append(f"{Path(extra).name}: {stats.get('status')}")
+                if stats.get("status") == "failed":
+                    continue  # stale output from before a failed import
+            rows = json.loads(Path(extra).read_text(encoding="utf-8-sig"))
+            if not isinstance(rows, list):
+                raise ValueError
+        except (ValueError, OSError, AttributeError) as exc:
+            failures.append(f"{Path(extra).name}: input error ({type(exc).__name__})")
+            continue
+        if not rows:
+            warnings.append(f"{Path(extra).name}: zero results")
         for r in rows:
-            url = clean(r.get("url"))
-            if url and url not in found:
-                found[url] = dict(
-                    site=clean(r.get("site")) or "extra", url=url,
-                    direct_url=clean(r.get("direct_url")),
-                    title=clean(r.get("title")),
-                    company=clean(r.get("company")),
-                    location=clean(r.get("location")),
-                    industry=clean(r.get("industry")),
-                    salary=clean(r.get("salary")),
-                    max_annual_inr=r.get("max_annual_inr"),
-                    description=clean(r.get("description")),
-                    posted=parse_posted(clean(r.get("posted")), today),
-                    search=clean(r.get("search")) or Path(extra).name,
-                )
+            if not isinstance(r, dict):
+                skipped["invalid input row"] += 1
+                continue
+            site = clean(r.get("site")) or "extra"
+            # Older exports tagged the email's timestamp as posted.
+            date = r.get("posted")
+            if site.startswith("gmail-alert:") and "alert_received" not in r:
+                date = None
+            try:
+                posted = parse_posted(clean(date), today)
+            except (ValueError, OverflowError):
+                posted = None
+                warnings.append(f"{site}: invalid publication date")
+            collect(dict(site=site, url=clean(r.get("url")), direct_url=clean(r.get("direct_url")),
+                         title=clean(r.get("title")), company=clean(r.get("company")),
+                         location=clean(r.get("location")), industry=clean(r.get("industry")),
+                         salary=clean(r.get("salary")), max_annual_inr=r.get("max_annual_inr"),
+                         description=clean(r.get("description")), posted=posted,
+                         alert_received=clean(r.get("alert_received")),
+                         requisition_id=hunter.requisition(r),
+                         search=clean(r.get("search")) or Path(extra).name))
 
-    kept, dropped, dupes, seen_before, by_key = [], {}, [], 0, set()
+    kept, dropped, dupes, seen_before = [], {}, [], 0
+    groups, urls, reqs = defaultdict(list), set(), set()
+    approved = set(cfg.get("employer_jd_hosts", []))
+    if not args.offline:
+        approved.update(("jobs.lever.co", "jobs.ashbyhq.com", "boards.greenhouse.io",
+                         "job-boards.greenhouse.io"))
+    else:
+        approved.clear()
+    paused = set()
+    candidates = []
     for job in found.values():
         pts, why = score(job["title"], job["company"], job["location"], job["description"],
                          job["posted"], cfg, today)
         if pts is None:
-            dropped[why.split(":")[0]] = dropped.get(why.split(":")[0], 0) + 1
+            dropped[why] = dropped.get(why, 0) + 1
             continue
-        key = (norm_company(job["company"]), norm(job["title"]))
-        if key in by_key:
+        candidates.append((pts, job))
+    for pts, job in sorted(candidates, key=lambda pair: -pair[0]):
+        comp, ttl = norm_company(job["company"]), norm(job["title"])
+        req = hunter.requisition(job)
+        links = hunter.identity(job)
+        if links & urls or (comp and req and (comp, req) in reqs):
+            skipped["same direct URL or requisition"] += 1
             continue
-        by_key.add(key)
-        job.update(score=pts, why=why)
-        match = in_tracker(job["company"], job["title"], tracker)
-        if match:
+        match = in_tracker(job["company"], job["title"], tracker, job)
+        if match and not match.startswith("review "):
             job["tracker"] = match
             dupes.append(job)
             continue
         if not args.all and seen.get(job["url"], str(today)) != str(today):
             seen_before += 1
             continue
+        notes = [match] if match else []
+        if comp and any(hunter.compare(job, other) == "review" for other in groups[comp, ttl]):
+            notes.append("possible repost")
+        status = "source text (verify)"
+        if len(job["description"].strip()) < 200:
+            host = hunter.urlsplit(job.get("direct_url") or job["url"]).hostname
+            try:
+                if host in approved and host not in paused:
+                    time.sleep(max(1, cfg.get("pause_seconds", 2)))
+                status = hunter.enrich(job, approved - paused, today)
+            except Exception as exc:
+                paused.add(host)
+                status = "JD read failed: " + type(exc).__name__
+            if status != "structured JD":
+                notes.append("JD pending")
+        jd[status] += 1
+        if job.get("expires", today) < today:
+            skipped["expired"] += 1
+            continue
+        if job["posted"] and job["posted"] > today:
+            job["posted"] = None
+        if not job["posted"]:
+            notes.append("age unknown")
+        elif (today - job["posted"]).days > cfg.get("max_age_days", 30):
+            notes.append("older posting: check live status")
+        pts, why = score(job["title"], job["company"], job["location"], job["description"],
+                         job["posted"], cfg, today)
+        flags = hard_flags(job["description"])
+        if flags:
+            notes.append("FLAG: " + ", ".join(flags))
+        job.update(score=pts, why="; ".join([why] + notes), flags=flags, jd_status=status)
         kept.append(job)
-    kept.sort(key=lambda j: (-j["score"], j["company"].lower()))
-    limit = args.limit or cfg["shortlist_size"]
+        groups[comp, ttl].append(job)
+        urls.update(links)
+        if comp and req:
+            reqs.add((comp, req))
+    home = [loc for pts, places in cfg.get("location_scores", []) if pts >= 20 for loc in places]
+    kept.sort(key=lambda j: (not hits(home, j["location"].lower()), -j["score"], j["company"].lower()))
+    limit = args.limit or len(kept)
     top = kept[:limit]
     # Mark seen only for postings surfaced in shortlist_<date>.md so truncated overflow stays discoverable.
     for j in top:
-        seen.setdefault(j["url"], str(today))
-    seen_path.write_text(json.dumps(seen, indent=0), encoding="utf-8")
+        # A title-only lead must be able to reappear with its full description.
+        if j["jd_status"] in ("source text (verify)", "structured JD"):
+            seen.setdefault(j["url"], str(today))
+
 
     stamp = today.isoformat()
     output_stamp = next_output_stamp(OUT, today)
+    skipped.update(dropped)
+    skipped.update({"tracker confirmed": len(dupes), "seen before": seen_before})
+    for name, status in feeds.items():
+        if status.startswith(("failed", "refused", "zero", "provider")):
+            warnings.append(f"{name}: {status}")
+    if not found:
+        warnings.append("No usable inputs. Check source access and parsing.")
+    if jd["needs employer page"]:
+        warnings.append("Missing JDs require employer verification.")
+    monitor_config = dict(cfg)
+    watchlists = sorted(OUT.glob("company_portal_watchlist*.csv"))
+    if watchlists:
+        try:
+            with watchlists[-1].open(encoding="utf-8-sig", newline="") as f:
+                names = [r["employer"].strip() for r in csv.DictReader(f) if r.get("employer")]
+            if not names:
+                warnings.append("Employer watchlist empty or missing employer column")
+            monitor_config["priority_employers"] = list(cfg.get("priority_employers", [])) + names
+        except (OSError, ValueError, csv.Error) as exc:
+            warnings.append(f"Employer watchlist unreadable: {type(exc).__name__}")
+    health = {"feeds": feeds, "sources": dict(sources), "warnings": warnings + failures, "mail": mail,
+              "JD status": dict(jd), "exclusions": dict(skipped),
+              "employers": hunter.monitor(monitor_config, found.values(), norm),
+              "totals": {"source rows": sum(sources.values()), "unique URLs": len(found),
+                         "passed title": len(candidates), "shortlisted": len(kept),
+                         "shown": len(top), "unknown date": sum(not j["posted"] for j in kept),
+                         "failed searches": len(failures)}}
+    hunter.report(OUT, output_stamp, health)
     with (OUT / f"shortlist_{output_stamp}.csv").open("w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
         w.writerow(["score", "title", "company", "location", "posted", "site", "salary",
-                    "industry", "why", "url", "direct_url", "found by search"])
+                    "industry", "why", "url", "direct_url", "found by search", "flags",
+                    "alert_received", "requisition_id", "jd_status"])
         for j in kept:
             w.writerow([j["score"], j["title"], j["company"], j["location"], j["posted"] or "",
                         j["site"], j.get("salary", ""), j.get("industry", ""),
-                        j["why"], j["url"], j.get("direct_url", ""), j["search"]])
+                        j["why"], j["url"], j.get("direct_url", ""), j["search"], "; ".join(j["flags"]),
+                        j.get("alert_received", ""), hunter.requisition(j), j["jd_status"]])
 
     # Descriptions (Naukri and Indeed supply them; LinkedIn does not) for the fit-ranking read.
     (OUT / f"descriptions_{output_stamp}.json").write_text(json.dumps(
@@ -501,7 +659,8 @@ def main():
               site=j["site"], url=j["url"], direct_url=j.get("direct_url", ""),
               salary=j.get("salary", ""), max_annual_inr=j.get("max_annual_inr"),
               industry=j.get("industry", ""), posted=str(j["posted"] or ""),
-              description=j["description"])
+              alert_received=j.get("alert_received", ""), requisition_id=hunter.requisition(j),
+              jd_status=j["jd_status"], review=j["why"], flags=j.get("flags", []), description=j["description"])
          for j in kept], ensure_ascii=False, indent=1), encoding="utf-8")
 
     lines = [f"# Discovery shortlist - {stamp}", "",
@@ -526,6 +685,9 @@ def main():
         lines += ["", "## Searches that failed", ""] + [f"- {f}" for f in failures]
     (OUT / f"shortlist_{output_stamp}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+    if seen:
+        seen_path.write_text(json.dumps(seen, indent=0), encoding="utf-8")
+    say(f"Health: hunter_health_{output_stamp}.md")
     say(f"\n{len(found)} found, {len(kept)} new and relevant, {len(dupes)} in tracker, "
         f"{seen_before} seen before, {len(failures)} failed searches")
     for j in top[:15]:
