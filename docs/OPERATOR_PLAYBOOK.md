@@ -49,6 +49,8 @@ when a tool is missing. Where this file and `CLAUDE.md` differ, `CLAUDE.md` wins
 
 ## 3. Discovery, reading and scoring (no browser)
 
+Set up and verify focused email searches using [Job alerts](JOB_ALERTS.md) before relying on repeated board searches. Alert matches are leads to verify, not fit scores.
+
 ### 3.1 Commands
 
 ```

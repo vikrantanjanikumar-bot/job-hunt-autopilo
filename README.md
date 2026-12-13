@@ -369,6 +369,7 @@ CLAUDE.template.md                     your facts and standing rules
 | see how an agent runs each step | [`docs/OPERATOR_PLAYBOOK.md`](docs/OPERATOR_PLAYBOOK.md) |
 | understand the stages and gates | [`pipeline/STAGES.md`](pipeline/STAGES.md) |
 | understand how the score is built | [`docs/FIT_SCORING.md`](docs/FIT_SCORING.md) |
+| configure focused job-alert inputs | [`docs/JOB_ALERTS.md`](docs/JOB_ALERTS.md) |
 | schedule a daily discovery run | [`docs/DAILY_SCHEDULE.md`](docs/DAILY_SCHEDULE.md) |
 | know which sources are safe to automate | [`docs/JOB_SEARCH_SOURCES.md`](docs/JOB_SEARCH_SOURCES.md), [`docs/PIPELINE_IMPROVEMENTS.md`](docs/PIPELINE_IMPROVEMENTS.md) |
 | handle career-site accounts | [`docs/ACCOUNTS.md`](docs/ACCOUNTS.md), [`docs/CODEX_ACCOUNT_SETUP.md`](docs/CODEX_ACCOUNT_SETUP.md) |
