@@ -33,7 +33,7 @@ OUT = ROOT / "discovery"
 DEFAULT_QUERY = (
     'newer_than:{days}d ('
     'from:jobalerts-noreply@linkedin.com OR from:jobs-listings@linkedin.com OR '
-    'from:naukri.com OR from:indeed.com OR from:glassdoor.com OR from:foundit.in OR '
+    'from:naukri.com OR from:indeed.com OR from:glassdoor.com OR from:foundit.in OR from:shine.com OR '
     'from:naukrigulf.com OR from:successfactors.com OR from:myworkday.com'
     ')'
 )
@@ -189,6 +189,13 @@ def canonicalize_job_url(url: str):
 
     if "foundit.in" in host and "/job/" in path.lower():
         return "gmail-alert:foundit", f"https://www.foundit.in{path}"
+
+    # Shine alerts link to individual jobs; exclude category/search and account pages.
+    hostname = (parsed.hostname or "").lower()
+    if hostname == "shine.com" or hostname.endswith(".shine.com"):
+        if re.fullmatch(r"/jobs/(?:[^/]+/)+\d+/?", path):
+            return "gmail-alert:shine", f"https://www.shine.com{path.rstrip('/')}"
+        return "", ""
 
     if "iimjobs.com" in host and "/j/" in path.lower():
         return "gmail-alert:iimjobs", f"https://www.iimjobs.com{path}"
