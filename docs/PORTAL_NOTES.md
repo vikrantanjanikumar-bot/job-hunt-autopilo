@@ -36,6 +36,9 @@ What the common application systems do, learned the slow way. Add your own.
 - Résumé importers split one employer into several jobs (one per title or programme); delete
   the invented rows.
 - Sign-ins expire quickly; fill the form straight after the candidate signs in.
+- On the Review step, never click the bottom button by coordinates: `Save and Continue` turns
+  into `Submit`. Read the exact button label and element reference before any click, and follow
+  `docs/RECEIPTS.md` (`receipt_gate.py begin` and `consume`) before an authorized submission.
 
 ## SuccessFactors
 
@@ -59,6 +62,13 @@ What the common application systems do, learned the slow way. Add your own.
 
 - Uploading a résumé raises a data-privacy consent before anything else.
 - Screening questions are per job and long; answer from the facts file only.
+- On repeat applications to the same employer, saved answers prefill the form: update `"applied before"` to `Yes` and leave optional disability-type lists blank.
+
+## Phenom
+
+- Keep uploaded résumé filenames under 55 characters (copy to a short slug before uploading if needed).
+- Resume parsers can split internal programmes into separate job entries; keep only real employers and re-verify phone format.
+- Leave optional SMS / email / WhatsApp marketing opt-ins unticked.
 
 ## Oracle Recruiting
 
@@ -74,6 +84,7 @@ What the common application systems do, learned the slow way. Add your own.
 - "Apply" may use the saved profile and résumé. Review the profile yourself and update it only
   when information is outdated; do not re-upload just to create activity.
 - "Apply on company site" only records a click; the real application is on the employer's page.
+- On Indeed Apply, run one session per browser at a time; `"Preview what the employer sees"` is not a full editable multi-page draft — verify or swap the saved profile résumé before continuing, or click `Save and close` and hold if the wrong résumé version is attached.
 - Company pages (`naukri.com/<company>-jobs`) can be a manual lead source. The current India
   terms were not verified in the latest research, so do not assume automated collection is
   allowed there.

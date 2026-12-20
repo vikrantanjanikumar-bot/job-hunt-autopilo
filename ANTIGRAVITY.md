@@ -75,18 +75,22 @@ All 13 bots are registered in `.agents/bots/bots_manifest.json` with Antigravity
 | Stage | Bot | Antigravity execution | Model tier |
 |---|---|---|---|
 | 1–2 Hunt & categorise | `job-hunter` | `define_subagent` + `invoke_subagent` (`EnableWriteTools: true`) | `flash` |
-| 2b Strategy | `hunter-strategist` | Coverage failure or weekly review, proposals only | `flash` |
+| 2b Strategy | `hunter-strategist` | Coverage failure or weekly review, proposals only | `pro` / `inherit` |
 | 3/9b Tracker | `tracker-reconciler` | Propose changes only | `flash` |
-| 4a Verify | `jd-verifier` | Verify official openings and duplicates | `flash` |
-| 4b Score | `fit-scorer` | Verified evidence only | `flash` |
+| 4a Verify | `jd-verifier` | Verify official openings and duplicates | `pro` / `inherit` |
+| 4b Score | `fit-scorer` | Verified evidence only | `pro` / `inherit` |
 | 5a Tailor résumé | `resume-tailor` | `invoke_subagent` (`EnableWriteTools: true`) | `flash` |
 | 5b Write cover letter | `cover-letter-writer` | `invoke_subagent` (`EnableWriteTools: true`) | `flash` |
-| 5c Review documents | `document-reviewer` | `invoke_subagent` (`EnableWriteTools: true`, writes `_docs.md` only) | `flash` |
-| 6 Fill employer form | `form-filler` | Built-in `browser` subagent or `chrome-devtools` MCP (**one at a time**) | `flash` / `inherit` |
-| 7 Review application | `application-reviewer` | `invoke_subagent` + `tools/review_check.py` | `flash` |
+| 5c Review documents | `document-reviewer` | `invoke_subagent` (`EnableWriteTools: true`, writes `_docs.md` only) | `pro` / `inherit` |
+| 6 Fill employer form | `form-filler` | Built-in `browser` subagent or `chrome-devtools` MCP (**one at a time**) | `flash` |
+| 7 Review application | `application-reviewer` | `invoke_subagent` + `tools/review_check.py` | `pro` / `inherit` |
 | 9 Monitor email | `email-monitor` | `invoke_subagent` (`EnableMCPTools: true` if Gmail connected) | `flash` |
 | 11 Outcome analysis | `outcome-analyst` | `invoke_subagent` (writes `outcomes_<date>.md`) | `flash` |
 | 12 Profile review | `profile-refresher` | On request only (`browser` subagent where permitted) | `flash` |
+
+Routine discovery, tailoring, mail classification, tracker proposals, and UI form entry run on
+`flash`; strategy, JD verification, evidence-gated scoring, and critical document/form reviews use
+the strongest supported reasoning tier (`pro`, or `inherit` if `pro` is unavailable).
 
 ## Antigravity Browser Subagent & `chrome-devtools` MCP (Stages 6–7 & 12)
 
@@ -113,10 +117,17 @@ configured **`chrome-devtools`** MCP server scoped to `uploads/`:
 4. **Audit auto-parsed skills before saving.** After uploading a résumé on ATS portals (especially
    SuccessFactors), expand `Skills`, remove any parser-invented or unverified skill chips, and clear
    the skill-search box before clicking `Save`.
-5. **Human-only pauses.** Pause and report whenever a form reaches:
+5. **Human-only pauses & receipt gate.** Pause and report whenever a form reaches:
    - Existing candidate sign-in when `Career-site accounts` is not allowed
    - SMS / phone OTP, CAPTCHA, or bot verification
    - Typed e-signature or final **Apply / Submit** button (unless explicit consent/submit rules allow)
+   On Workday Review pages, never click the bottom CTA by coordinates (`Save and Continue` becomes
+   `Submit` on Review); inspect the exact button text/ref first. Check posted pay against
+   `CLAUDE.md` before the first click, run one Indeed Apply session at a time, and keep Phenom
+   upload filenames under 55 characters. Before any authorized submit or retry, follow
+   `docs/RECEIPTS.md` (`tools/receipt_gate.py begin`, `consume`, and `check --connector`).
+   When `tools/apply_queue.py` exists in the workspace, pull work with `apply_queue.py next --n 10`
+   and record `add` / `done` / `hold` / `open` alongside tracker updates (lock holder only).
    When the candidate completes login or OTP in the browser pane, resume the **same** browser tab
    by calling `send_message` with that browser subagent's `conversationId`.
 6. **Verify against `BROWSER_HOST_FACTS`.** Always verify visited origins, blocks, and screenshot

@@ -11,14 +11,14 @@ import re
 import sys
 
 RISKY_WORDS = re.compile(
-    r"\b(submit|send|sends|confirm|finish|e-?sign|sign and|"
+    r"\b(submit|resubmit|re-?apply|send application|send|sends|confirm|finish|e-?sign|sign and|"
     r"accept|agree|i agree|consent|place order|pay|post|publish)\b",
     re.I,
 )
 SAFE_NEGATION = re.compile(
     r"\b(do not|don't|never|without|stop before|stopped before|pause before|not)\s+"
     r"(?:click\s+|press\s+|tick\s+)?"
-    r"(?:submit|submitting|send|sending|agree|consent|confirm|e-?sign|pay|publish)\b",
+    r"(?:submit|submitting|resubmit|re-?apply|send|sending|agree|consent|confirm|e-?sign|pay|publish)\b",
     re.I,
 )
 ENTER_KEYS = re.compile(r"\b(enter|return|kp_enter)\b", re.I)
