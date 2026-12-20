@@ -196,7 +196,7 @@ candidate-reviewed and candidate-submitted.
 
 Open this repository in Google Antigravity (Antigravity 2.0, Antigravity IDE, or `agy` CLI) and
 read `AGENTS.md`, `GEMINI.md`, `ANTIGRAVITY.md`, and `pipeline/STAGES.md`. Antigravity
-automatically loads `.agents/rules/`, 7 skills in `.agents/skills/`, all 10 bot definitions in
+automatically loads `.agents/rules/`, 7 skills in `.agents/skills/`, all 13 bot definitions in
 `.agents/bots/` (referencing `pipeline/roles/`), the `/job-pipeline` workflow in `.agent/`, and
 the `.agents/plugins/job-hunt-autopilot/` `PreToolUse` submit/send safety hook. Browser steps
 use Antigravity's built-in `browser` subagent with upload PDFs staged in
@@ -328,7 +328,7 @@ AGENTS.md                              entry point for Codex, Antigravity and ot
 GEMINI.md                              Antigravity workspace rule pointing to AGENTS.md and ANTIGRAVITY.md
 ANTIGRAVITY.md                         Antigravity-only setup, subagent bots, browser sandbox, and hook notes
 CODEX.md                               Codex-only setup, environment and fallback notes
-.agents/                               Antigravity rules, 7 skills, 10 bot briefs, and submit-guard plugin
+.agents/                               Antigravity rules, 7 skills, 13 bot briefs, and submit-guard plugin
 .agent/                                Antigravity rules and `/job-pipeline` slash workflow
 .claude/skills/                        job-pipeline, daily-job-run, interview-prep, follow-up-and-outcomes (thin wrappers)
 .claude/agents/                        the 13 bots (thin wrappers)

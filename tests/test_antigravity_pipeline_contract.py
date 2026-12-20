@@ -1,9 +1,14 @@
 """Contract tests for the Google Antigravity integration alongside Claude Code and Codex."""
+import contextlib
+import io
 import json
 import subprocess
 import sys
+import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS_DIR = ROOT / "tools"
@@ -18,6 +23,7 @@ import discover  # noqa: E402
 import tracker_preflight
 import guard_submit  # noqa: E402
 import mail_match  # noqa: E402
+import receipt_gate  # noqa: E402
 import tailor_resume  # noqa: E402
 
 ROLE_NAMES = (
@@ -72,10 +78,53 @@ class AntigravityPipelineContractTests(unittest.TestCase):
         self.assertFalse(tracker_preflight.matches({}, {}))
 
     def test_stale_approval_cannot_suppress_confirmation(self):
-        result = guard_submit.evaluate({"approved": True, "approved_at": "2000-01-01",
-            "toolCall": {"name": "invoke_subagent", "args": {
-                "TypeName": "browser", "Prompt": "Click Submit on this application."}}})
-        self.assertEqual(result.get("decision"), "force_ask")
+        for prompt in (
+            "Click Submit on this application.",
+            "Resubmit application J900 using saved draft.",
+            "Re-apply on the portal for J900.",
+        ):
+            with self.subTest(prompt=prompt):
+                result = guard_submit.evaluate({
+                    "approved": True,
+                    "approved_at": "2000-01-01",
+                    "toolCall": {"name": "invoke_subagent", "args": {
+                        "TypeName": "browser", "Prompt": prompt}},
+                })
+                self.assertEqual(result.get("decision"), "force_ask")
+
+    def test_ambiguous_or_multiple_receipts_hold(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        ans = root / "discovery" / "answers" / "J901.json"
+        ans.parent.mkdir(parents=True)
+        ans.write_text(json.dumps({"job": "J901", "employer": "Example", "role": "Program Manager"}), encoding="utf-8")
+        now = time.time()
+        state_dir = root / "receipt_checks"
+        mail = {
+            "from_": "Example HR <hr@portal.example>",
+            "subject": "Application Received",
+            "snippet": "We received your application for Program Manager.",
+            "email_ts": now,
+            "thread_id": "thr-1",
+        }
+        with patch.object(receipt_gate, "ROOT", root), patch.object(receipt_gate, "STATE", state_dir), \
+                patch.dict("os.environ", {"JOB_GMAIL_READONLY_FILE": ""}):
+            with patch.object(sys, "argv", ["gate", "begin", "J901", "--domain", "portal.example"]), \
+                    patch.object(sys, "stdin", io.StringIO("{}")), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(receipt_gate.main(), 0)
+            state = json.loads((state_dir / "J901.json").read_text(encoding="utf-8"))
+            query = receipt_gate.search_query(state["started"])
+            for emails in (
+                [{**mail, "from_": "Example <hr@portal.example.invalid>"}],
+                [{**mail, "thread_id": ""}],
+                [mail, {**mail, "thread_id": "thr-2"}],
+            ):
+                payload = json.dumps({"job": "J901", "query": query, "searched_at": time.time(), "complete": True, "emails": emails})
+                with patch.object(sys, "argv", ["gate", "check", "J901", "--connector"]), \
+                        patch.object(sys, "stdin", io.StringIO(payload)), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(receipt_gate.main(), 20)
+                self.assertEqual(json.loads((state_dir / "J901.json").read_text(encoding="utf-8"))["status"], "review")
 
     def test_verification_precedes_scoring(self):
         for path in (".agent/workflows/job-pipeline.md",
@@ -106,6 +155,14 @@ class AntigravityPipelineContractTests(unittest.TestCase):
                 self.assertEqual(bots[role]["shared_role"], f"pipeline/roles/{role}.md")
         self.assertTrue(bots["form-filler"]["uses_browser_subagent"])
         self.assertEqual(bots["form-filler"]["concurrency"], 1)
+        reasoning_bots = {"hunter-strategist", "jd-verifier", "fit-scorer", "document-reviewer", "application-reviewer"}
+        for name, bot in bots.items():
+            expected_model = "pro" if name in reasoning_bots else "flash"
+            self.assertEqual(bot["model"], expected_model)
+        self.assertIn("13", (ROOT / "GEMINI.md").read_text(encoding="utf-8"))
+        self.assertNotIn("All 10", (ROOT / "GEMINI.md").read_text(encoding="utf-8"))
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertNotIn("10 bot", readme)
 
     def test_all_seven_antigravity_skills_have_valid_frontmatter(self):
         for skill in SKILL_NAMES:
