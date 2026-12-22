@@ -20,6 +20,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DISC = os.path.join(ROOT, 'discovery')
 
+PMP_LABEL = 'PMP asked (review gap)'
+JUNIOR_LABEL = 'junior years (review scope)'
 P6_LABEL = 'P6 asked (no penalty)'  # informational only: never blocks or caps
 # (pattern, points, label): hard or strong blockers for this profile.
 BLOCKERS = [
@@ -27,7 +29,7 @@ BLOCKERS = [
     (r'\bcivil engineer', -15, 'civil role'),
     (r'(b\.?e\.?|b\.?tech|degree)[^.]{0,25}\b(mechanical|chemical)\b'
      r'(?![^.]{0,30}(electrical|related|equivalent|any|or ))', -25, 'mech/chem degree'),
-    (r'\bpmp\b[^.]{0,30}(mandatory|required|must)', -25, 'PMP required'),
+    (r'\bpmp\b[^.]{0,30}(mandatory|required|must)', -5, PMP_LABEL),
     # Never skip or mark down a job for Primavera P6 (label kept, 0 points).
     (r'primavera p6[^.]{0,30}(mandatory|must|required)', 0, P6_LABEL),
     (r'\b(java|python developer|\.net|sap abap|salesforce|scrum master|software development|'
@@ -37,11 +39,10 @@ BLOCKERS = [
      -25, 'MEP/ELV/interiors'),
     (r'\b(soc analyst|cyber ?security|penetration test|fintech|retail banking|wealth management|'
      r'hotel operations|hospitality|service desk|technical support)\b', -25, 'IT/cyber/banking/hospitality'),
-    (r'\b[1-6]\s*(-|to)\s*[4-9]\s*\+?\s*(years|yrs)', -20, 'junior years'),
+    (r'\b[1-6]\s*(-|to)\s*[4-9]\s*\+?\s*(years|yrs)', -8, JUNIOR_LABEL),
     (r'\b(arabic|german|french|japanese|mandarin)\b[^.]{0,30}(required|mandatory|must|fluent)',
      -20, 'language required'),
-    (r'\b(uae|saudi|qatari|omani|kuwaiti|emirati|gcc) nationals? only\b', -40, 'nationality'),
-    (r'\b(security clearance|sc clearance|citizenship required)\b', -30, 'clearance/citizenship'),
+
 ]
 # (pattern, points): evidence the job uses the candidate's experience.
 GOOD = [
@@ -83,6 +84,14 @@ def preferred_locations():
 
 
 def min_lpa_threshold():
+    # The actual current package is distinct from the requested salary.
+    try:
+        with open(os.path.join(ROOT, "tools", "form_facts.json"), encoding="utf-8-sig") as f:
+            current = float(str(json.load(f)["fields"]["Current CTC (annual, INR)"]).replace(",", ""))
+        if 0 < current < float("inf"):
+            return current / 100000
+    except (OSError, KeyError, TypeError, ValueError):
+        pass
     try:
         val = float(_read_discover_cfg().get('min_lpa', 18))
         return val if val > 0 else 18.0
@@ -99,7 +108,20 @@ def _low_pay_label(job, min_lpa):
     except (TypeError, ValueError):
         pass
     haystack = ' '.join(str(job.get(k, '') or '') for k in ('title', 'salary', 'description'))
-    best_cap = None
+    # Only explicit rupee salary ranges with a period, never project budgets.
+    caps = []
+    for match in re.finditer(
+            r'(?:salary|pay|ctc)\s*(?:range\s*)?[:\-]?\s*(?:INR|Rs\.?|\u20b9|\?)?\s*'
+            r'([\d,]+)\s*(?:-|\u2013|\u2014|\ufffd|to)\s*(?:INR|Rs\.?|\u20b9|\?)?\s*([\d,]+)\s*'
+            r'(?:per\s*|/)(month|annum|year)\b', haystack, re.I):
+        if not re.search(r'INR|Rs\.?|\u20b9|\?', match[0], re.I):
+            continue
+        if '?' in match[0] and not re.search(r'\b(?:India|IN)\b', str(job.get('location', '')), re.I):
+            continue
+        hi = match[2].replace(',', '')
+        if hi.isdigit():
+            caps.append(int(hi) * (12 if match[3].lower() == 'month' else 1) / 100000)
+    best_cap = max(caps, default=None)
     for m in LPA_RE.finditer(haystack):
         hi = float(m.group(2) or m.group(1))
         if hi <= 0:
@@ -110,11 +132,30 @@ def _low_pay_label(job, min_lpa):
     return ''
 
 
+def eligibility_blocker(text):
+    # Require explicit eligibility language; mentions of clearance alone are ambiguous.
+    for sentence in re.split(r"[.!?;\n]", text.lower()):
+        if re.search(r"\b(no|not|without)\b[^.]{0,35}\b(required|necessary|needed)\b", sentence):
+            continue
+        if re.search(r"\b(uae|saudi|qatari|omani|kuwaiti|emirati|gcc|us|uk) nationals? only\b|"
+                     r"\b(?:must|only) (?:be|hold|have) (?:a |an )?(?:us|uk|american|british) citizen\b|"
+                     r"\b(?:security|sc) clearance (?:is )?(?:required|mandatory|essential)\b|"
+                     r"\b(?:must|required to) (?:hold|have) (?:an? )?(?:active )?(?:security|sc) clearance\b|"
+                     r"\b(?:uk|us) right to work (?:is )?(?:required|essential)\b|"
+                     r"\b(?:no visa sponsorship|sponsorship (?:is )?not (?:available|provided))\b", sentence):
+            return "explicit citizenship/work rights/clearance"
+    return ""
+
+
 def rate(job, preferred=None, min_lpa=None):
     title = str(job.get('title', ''))
     desc = re.sub(r'\s+', ' ', str(job.get('description', '') or ''))
     text = (title + ' ' + desc).lower()
     score, notes = 50, []
+    eligibility = eligibility_blocker(text)
+    if eligibility:
+        score -= 40
+        notes.append(eligibility)
     if not desc:
         notes.append('no description')
     for pat, pts, label in BLOCKERS:
@@ -141,7 +182,7 @@ def rate(job, preferred=None, min_lpa=None):
     if low_pay:
         score -= 25
         notes.append(low_pay)
-    if any(n not in (PREFERRED_LABEL, 'no description', P6_LABEL) for n in notes):
+    if any(n not in (PREFERRED_LABEL, 'no description', P6_LABEL, PMP_LABEL, JUNIOR_LABEL) for n in notes):
         score = min(score, 45)  # a named blocker keeps it below the reading line
     return max(0, min(95, score)), notes
 
@@ -154,7 +195,7 @@ def screen(jobs, preferred=None, min_lpa=None):
                     'company': str(j.get('company', '')).strip(),
                     'location': str(j.get('location', '')).strip(), 'site': j.get('site', ''),
                     'url': j.get('url', ''), 'notes': notes, 'has_description': bool(j.get('description')),
-                    'blocked': [n for n in notes if n not in (PREFERRED_LABEL, 'no description', P6_LABEL)]})
+                    'blocked': [n for n in notes if n not in (PREFERRED_LABEL, 'no description', P6_LABEL, PMP_LABEL, JUNIOR_LABEL)]})
     out.sort(key=lambda r: -r['screen'])
     return out
 
@@ -177,13 +218,15 @@ def self_test():
     r = {x['company']: x for x in screen(jobs, ['sample city'])}
     assert r['A']['screen'] >= 70 and not r['A']['blocked'], r['A']
     assert 'civil degree' in r['B']['blocked'] and r['B']['screen'] < 50, r['B']
-    assert {'PMP required', 'language required'} <= set(r['C']['blocked']), r['C']
-    assert 'mech/chem degree' not in r['D']['blocked'] and 'junior years' in r['D']['blocked'], r['D']
+    assert 'language required' in r['C']['blocked'] and PMP_LABEL in r['C']['notes'], r['C']
+    assert 'mech/chem degree' not in r['D']['blocked'] and JUNIOR_LABEL in r['D']['notes'] and JUNIOR_LABEL not in r['D']['blocked'], r['D']
     assert r['E']['screen'] < 50 and r['F Technolabs']['screen'] < 50, (r['E'], r['F Technolabs'])
     print('self-test passed (fit, civil, PMP+language, mech-or-related allowed, junior, ERP, IT firm)')
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('descriptions', nargs='?', help='descriptions_<date>.json (default: newest)')
     ap.add_argument('--min', type=int, default=50, help='screen rating needed to be read (default 50)')

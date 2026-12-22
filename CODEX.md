@@ -1,5 +1,7 @@
 # Codex setup and operating notes
 
+First-run setup: read docs/SETUP_INVENTORY.md, run python -I tools/setup_doctor.py, and offer the candidate installation or connection steps for missing selected capabilities. Recheck before live work.
+
 This file is the Codex-specific entry point. Claude Code configuration remains under
 `.claude/` and is not changed by Codex.
 

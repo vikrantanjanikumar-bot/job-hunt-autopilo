@@ -1,9 +1,14 @@
 # What to install
 
+Start with [SETUP_INVENTORY.md](SETUP_INVENTORY.md) for the complete capability inventory, local setup doctor and verification steps. Ask the candidate which optional tools to enable.
+
 Read [FIELD_GUIDE.md](FIELD_GUIDE.md) for setup lessons, the optional submit guard, and features outside this public snapshot.
 
 The agent walks you through this list on the first run. For each item it runs the check and
 tells you what is missing. Install what is missing, then say "done" and it checks again.
+
+Then read [FIELD_GUIDE.md](FIELD_GUIDE.md): packages, the submit guard, known traps and what is not
+published yet.
 
 ## 1. Agent app and browser access
 
@@ -30,7 +35,7 @@ Antigravity loads `.agents/` automatically without overwriting `.claude/` or `CO
   (full JSON snippet and OAuth/SuccessFactors notes in [`../ANTIGRAVITY.md`](../ANTIGRAVITY.md)).
 - **Gmail / Drive / Sheets:** Install the **Gmail**, **Google Drive**, and **Google Sheets**
   plugins from Antigravity's Agent Marketplace (for Stage 3/8 tracker updates, Stage 6 email
-  verification links via `tools/verify_link.py`, and Stage 9 reply monitoring).
+  verification via the approved browser workflow, and Stage 9 reply monitoring).
 
 ### Claude Code
 
@@ -45,25 +50,14 @@ Antigravity loads `.agents/` automatically without overwriting `.claude/` or `CO
 
 ## 2. Python
 
-- Python 3.10 or newer. Check: `python --version`.
-- Make a virtual environment **outside** any cloud-synced folder (OneDrive, Dropbox, iCloud).
-  Sync tools lock files and slow everything down.
-
-```
-python -m venv <folder-outside-sync>/venv
-<folder-outside-sync>/venv/Scripts/pip install python-jobspy==1.4.1 reportlab pypdf requests beautifulsoup4
-```
-
-(On macOS or Linux the path is `venv/bin/pip`.)
-Check: `<venv>/python -I tools/discover.py --help` prints usage and no import error.
-JobSpy is an optional, experimental source adapter. Install it only when the sources and access
-methods you plan to use permit automated access; otherwise use saved alerts and manual search.
-
-If you are using the checked-out Windows repository and its local environment, run:
-
-```
-.\.venv\Scripts\python.exe -I tools\discover.py --help
-```
+- Python 3.10 or newer. Check `python --version`.
+- Create a virtual environment outside synced folders. Use the commands in
+  [SETUP_INVENTORY.md](SETUP_INVENTORY.md) for your operating system.
+- Install requests, beautifulsoup4, reportlab and pypdf in that environment for the
+  default discovery and document checks. Install python-jobspy only for a permitted
+  source and the local Gmail API libraries only if choosing that integration.
+- Run the setup doctor with the same interpreter. It checks local files and packages
+  without reading credentials or contacting external services.
 
 ## 3. Connectors (MCP)
 
@@ -72,7 +66,7 @@ skip one, the manual fallback applies.
 
 | Connector | Enables | Required? | Manual fallback |
 |---|---|---|---|
-| Firecrawl | reading job pages and careers sites (stages 1, 4) | optional | the browser reads the page. Free daily credits run out; the browser is the fallback. |
+| Firecrawl | reading job pages and careers sites (stages 1, 4) | optional | the browser reads the page. Use only with explicit approval for any charges; public feeds and local readers are alternatives. |
 | Gmail | alerts, replies, follow-up drafts (stage 9) | optional | you paste replies into the chat. Drafts only; the agent never sends. |
 | Google Sheets | the tracker (stages 3, 8) | optional | the agent keeps `tracker.csv` in this folder. |
 | Google Drive | run reports and backups | optional | reports stay in this folder. |
@@ -126,26 +120,27 @@ come with the app and its connectors, so there is nothing separate to install fo
 
 | Skill | Used for | Required? |
 |---|---|---|
-| pdf | reading old résumés in PDF | **required** |
-| docx | reading old résumés in Word | **required** |
+| pdf | reading old résumés in PDF | optional if the agent cannot read PDF directly |
+| docx | reading old résumés in Word | optional if the agent cannot read Word directly |
 | chrome-browser (built in) | working in Claude in Chrome: new tabs, permissions, when to stop | required for stages 6-8, 12 (comes with the app) |
 | google-workspace (built in) | creating or editing Sheets and Docs (tracker, reports) | optional |
 | xlsx, pptx | spreadsheets and slide decks | optional |
 | skill-creator | writing your own skills | optional |
 | schedule | cloud scheduled tasks. These run without your computer, so they cannot use your signed-in browser. Use the local **Scheduled** tasks in section 6 for browser work. | optional |
 
-**Adding connectors and plugins:**
+**Adding connectors and plugins**
 
-- Claude desktop app: **Settings > Connectors**. Add Gmail, Google Drive / Sheets and the
-  Indeed connector, then sign in when asked.
-- Firecrawl: get an API key at firecrawl.dev. Add it as a connector, or in a terminal:
-  `claude mcp add firecrawl -e FIRECRAWL_API_KEY=<your-key> -- npx -y firecrawl-mcp`
-- Verify: type `/mcp` to see each server and its state, or ask the agent to list its tools.
-  Then do one small read per connector, as in section 3.
+- Open the chosen agent's connector or MCP settings. Add only the selected service and
+  complete its official sign-in flow. Verify a minimal read operation afterward.
+- For Firecrawl, review its current plan and permissions first. It is optional. Store any
+  API key in the agent's secret configuration, never in Git, chat or a shell command.
+- In Claude Code, use `/mcp` to inspect connections and `/plugin` to inspect installed
+  plugins. In Codex, use `codex mcp list` when the CLI is installed.
+- See [SETUP_INVENTORY.md](SETUP_INVENTORY.md) for browser, skill and connector checks.
 
 ## 4. Job-board accounts
 
-You sign in yourself, in Chrome. The agent never types your password or a one-time code.
+You sign in yourself, in Chrome. Use the approved account workflow in ACCOUNTS.md. Never paste passwords or one-time codes into chat.
 
 - LinkedIn, Naukri, Indeed, Glassdoor, and the regional boards for your countries
   (for example NaukriGulf, Bayt, Seek, StepStone). Use only the ones you need.

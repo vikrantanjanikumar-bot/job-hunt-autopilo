@@ -135,6 +135,42 @@ LINKEDIN_OPT_IN = "candidate-accepts-linkedin-terms-risk"
 LINKEDIN_MAX = 6
 
 
+COOLDOWN_FILE = OUT / "board_cooldown.json"
+
+
+def cooldown_gate(searches, cfg, now=None, state=None):
+    """Drop searches for sites searched less than `site_cooldown_hours` ago (default 3).
+
+    Back-to-back runs (scheduled run, then a manual Hunter run 20 minutes later on 18 Dec 2026)
+    got Indeed, Glassdoor and LinkedIn refusing every search. Skipping a recently searched site
+    is safer than hitting it again: its results are already in the earlier shortlist.
+    Returns (kept searches, notes)."""
+    hours = float(cfg.get("site_cooldown_hours", 3))
+    now = now or time.time()
+    if state is None:
+        try:
+            state = json.loads(COOLDOWN_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            state = {}
+    recent = {site: ts for site, ts in state.items()
+              if isinstance(ts, (int, float)) and now - ts < hours * 3600}
+    kept = [s for s in searches if s["site"] not in recent]
+    notes = [f"{site}: skipped, searched {round((now - ts) / 60)} min ago (cooldown {hours:g} h; "
+             f"its results are in the earlier shortlist; --ignore-cooldown to override)"
+             for site, ts in sorted(recent.items()) if any(s["site"] == site for s in searches)]
+    return kept, notes
+
+
+def record_cooldown(sites, now=None):
+    try:
+        state = json.loads(COOLDOWN_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = {}
+    for site in sites:
+        state[site] = now or time.time()
+    COOLDOWN_FILE.write_text(json.dumps(state, indent=1), encoding="utf-8")
+
+
 def linkedin_gate(searches, cfg):
     """Drop LinkedIn searches unless the candidate opted in; cap them when he did."""
     li = [s for s in searches if s.get("site") == "linkedin"]
@@ -148,12 +184,40 @@ def linkedin_gate(searches, cfg):
     return other + li[:LINKEDIN_MAX], note
 
 
+def tracker_tokens():
+    # Private cross-board links confirmed by an operator, plus job-specific receipts.
+    tokens = defaultdict(set)
+    root = TOOLS.parent / "discovery"
+    aliases = root / "tracker_board_links.json"
+    if aliases.is_file():
+        for job, links in json.loads(aliases.read_text(encoding="utf8")).items():
+            for url in links:
+                token = hunter.board_id(url)
+                if token:
+                    tokens[job].add(token)
+    for path in (root / "receipt_checks").glob("J*.json"):
+        try:
+            item = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(item, dict) or item.get("job") != path.stem:
+            continue
+        req = str(item.get("req") or "")
+        domains = item.get("domains") or []
+        for platform in ("linkedin", "naukri"):
+            if req.isdigit() and any(d in domains for d in (platform+".com", "www."+platform+".com")):
+                tokens[path.stem].add(platform+":"+req)
+    return tokens
+
+
 def load_tracker():
     rows = []
+    tokens = tracker_tokens()
     path = TOOLS / "tracker_index.csv"
     if path.exists():
         with path.open(encoding="utf-8") as fh:
             for row in csv.DictReader(fh, delimiter="|"):
+                row["board_ids"] = sorted(tokens.get(row["job"], ()))
                 rows.append((row["job"], norm_company(row["employer"]), norm(row["role"]), row))
     return rows
 
@@ -164,7 +228,7 @@ def in_tracker(company, title, tracker, candidate=None):
     urls = hunter.identity(candidate) if candidate else set()
     for job, t_comp, t_ttl, *details in tracker:
         other = details[0] if details else {}
-        if urls.intersection(hunter.identity(other)):
+        if urls.intersection(other.get("board_ids", ())) or urls.intersection(hunter.identity(other)):
             return job
         if not comp or not ttl:
             continue
@@ -187,18 +251,26 @@ def in_tracker(company, title, tracker, candidate=None):
 
 def score(title, company, location, description, posted, cfg, today):
     """Return (score, reasons) or (None, why_dropped)."""
-    t = f" {title.lower()} "
+    t = " " + " ".join(title.lower().split()) + " "
     c = f" {company.lower()} "
     loc = f" {location.lower()} "
     if hits(cfg["current_employer"], c):
         return None, "current employer"
     if hits(cfg.get("employer_exclude", []), c):
-        return None, "IT-services employer"
+        return None, "excluded employer (IT/banking/consulting)"
     bad = hits(cfg["title_exclude"], t)
     if bad:
         return None, f"excluded title word: {bad[0].strip()}"
+    it_words = cfg.get("description_it_words", [])
+    if it_words and description.strip():
+        body = f" {title.lower()} {description[:6000].lower()} "
+        if (len(hits(it_words, body)) >= cfg.get("description_it_min", 3)
+                and not hits(cfg["domain_words"] + cfg.get("description_it_exempt", []), body)):
+            return None, "IT/software description"
     reasons = []
-    if hits(cfg["title_core"], t):
+    if hits(cfg["title_core"], t) or re.search(
+        r"\b(?:project co-?ordination|program(?:me)? administrator|planning (?:&|and) control)\b", t
+    ):
         pts = 40
         reasons.append("core title")
     elif hits(cfg["title_adjacent"], t):
@@ -215,14 +287,14 @@ def score(title, company, location, description, posted, cfg, today):
         if hits(places, loc):
             pts += value
             if value >= 20:
-                reasons.append("Home area" if value >= 25 else "Preferred region")
+                reasons.append("Home area" if value >= 25 else "Home state")
             elif value >= 14:
-                reasons.append("Secondary region")
+                reasons.append("Mumbai/Pune/Gulf")
             break
     if hits(cfg["priority_employers"], c):
         pts += 12
         reasons.append("priority employer")
-    words = hits(cfg["domain_words"], f" {title.lower()} {description[:4000].lower()} ")
+    words = hits(cfg["domain_words"], f" {title.lower()} {description[:6000].lower()} ")
     if words:
         pts += min(12, 3 * len(words))
         reasons.append("domain: " + ", ".join(words[:3]))
@@ -370,6 +442,8 @@ def main():
                     help="also run international_searches (Nordics, Netherlands, Switzerland, ...)")
     ap.add_argument("--employers", action="store_true", help="include all configured documented ATS feeds")
     ap.add_argument("--offline", action="store_true", help="skip employer JD reads with --extra-only")
+    ap.add_argument("--ignore-cooldown", action="store_true",
+                    help="search a board even if it was searched within site_cooldown_hours")
     args = ap.parse_args()
     if args.offline and args.employers:
         ap.error("--offline cannot fetch --employers")
@@ -395,6 +469,11 @@ def main():
         searches = searches[:args.max_searches]
     if args.extra_only:
         searches = []
+    cooldown_notes = []
+    if searches and not args.ignore_cooldown:
+        searches, cooldown_notes = cooldown_gate(searches, cfg)
+        for note in cooldown_notes:
+            say(note)
     if searches:
         from jobspy import scrape_jobs
         import pandas as pd
@@ -410,6 +489,7 @@ def main():
     warnings = []
     if li_note:
         warnings.append(li_note)
+    warnings.extend(cooldown_notes)
 
     def collect(row):
         site = row["site"]
@@ -460,10 +540,15 @@ def main():
             fails_by_site[site] = 0
         except Exception as exc:
             fails_by_site[site] = fails_by_site.get(site, 0) + 1
-            failures.append(f"{site}: search {i} failed ({type(exc).__name__})")
+            failures.append(f"{site}: search {i} failed ({type(exc).__name__}: {str(exc)[:160]})")
         finally:
             jobspy_logger.removeHandler(error_capture)
             time.sleep(cfg["pause_seconds"])
+
+    if searches:
+        # Start the cooldown for every board actually contacted, failed or not: a site that
+        # refused us needs the rest just as much as one that answered.
+        record_cooldown({s["site"] for s in searches})
 
     feeds = {}
     config = TOOLS / "ats_watch_config.json"
@@ -566,6 +651,8 @@ def main():
             seen_before += 1
             continue
         notes = [match] if match else []
+        if match:
+            job["tracker_review"] = match.split(" ", 1)[1]
         if comp and any(hunter.compare(job, other) == "review" for other in groups[comp, ttl]):
             notes.append("possible repost")
         status = "source text (verify)"
@@ -601,6 +688,12 @@ def main():
         urls.update(links)
         if comp and req:
             reqs.add((comp, req))
+    # Same employer and title as a tracker row with no requisition/location proof that it is a
+    # different vacancy: keep it (it may be a new opening) but out of the main reading list, so
+    # jobs already applied to do not reappear as new leads (regression seen 14-17 Dec 2026).
+    maybe = [j for j in kept if j.get("tracker_review")]
+    kept = [j for j in kept if not j.get("tracker_review")]
+    maybe.sort(key=lambda j: -j["score"])
     home = [loc for pts, places in cfg.get("location_scores", []) if pts >= 20 for loc in places]
     kept.sort(key=lambda j: (not hits(home, j["location"].lower()), -j["score"], j["company"].lower()))
     limit = args.limit or len(kept)
@@ -647,7 +740,7 @@ def main():
         w.writerow(["score", "title", "company", "location", "posted", "site", "salary",
                     "industry", "why", "url", "direct_url", "found by search", "flags",
                     "alert_received", "requisition_id", "jd_status"])
-        for j in kept:
+        for j in kept + maybe:
             w.writerow([j["score"], j["title"], j["company"], j["location"], j["posted"] or "",
                         j["site"], j.get("salary", ""), j.get("industry", ""),
                         j["why"], j["url"], j.get("direct_url", ""), j["search"], "; ".join(j["flags"]),
@@ -666,6 +759,7 @@ def main():
     lines = [f"# Discovery shortlist - {stamp}", "",
              f"{len(searches)} searches, last {hours} hours: {len(found)} postings found, "
              f"{len(kept)} new and relevant by title, {len(dupes)} probably already in the tracker, "
+             f"{len(maybe)} same employer and title as a tracker row (listed separately below), "
              f"{seen_before} shown in an earlier shortlist.", "",
              "The score only orders the reading list (title, location, employer, domain words, "
              "freshness). Read the job description before deciding fit above 50.", "",
@@ -679,6 +773,13 @@ def main():
     if dupes:
         lines += ["", "## Probably already in the tracker (check the Job ID row before skipping)", ""]
         lines += [f"- {j['tracker']}: {j['title']} - {j['company']} ({j['site']})" for j in dupes[:30]]
+    if maybe:
+        lines += ["", "## Same employer and title as a tracker row - new vacancy or the same one? "
+                  "(open the tracker row before applying)", "",
+                  "| Tracker | Score | Role | Employer | Location | Posted | Site |", "|---|---|---|---|---|---|---|"]
+        lines += [f"| {j['tracker_review']} | {j['score']} | [{j['title'].replace('|', '/')}]({j['url']}) | "
+                  f"{j['company'].replace('|', '/') or '-'} | {j['location'].replace('|', '/') or '-'} | "
+                  f"{j['posted'] or '-'} | {j['site']} |" for j in maybe]
     if dropped:
         lines += ["", "## Dropped by title", ""] + [f"- {k}: {v}" for k, v in sorted(dropped.items())]
     if failures:
@@ -689,6 +790,7 @@ def main():
         seen_path.write_text(json.dumps(seen, indent=0), encoding="utf-8")
     say(f"Health: hunter_health_{output_stamp}.md")
     say(f"\n{len(found)} found, {len(kept)} new and relevant, {len(dupes)} in tracker, "
+        f"{len(maybe)} same as a tracker row (separate list), "
         f"{seen_before} seen before, {len(failures)} failed searches")
     for j in top[:15]:
         say(f"  {j['score']:3} | {j['title'][:55]} | {j['company'][:28]} | {j['location'][:28]} | {j['site']}")

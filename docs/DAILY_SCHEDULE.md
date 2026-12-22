@@ -4,6 +4,8 @@ Use a schedule for low-risk discovery, alert review and shortlist preparation. K
 
 ## Before scheduling
 
+Run the local setup doctor and verify the selected connectors before creating a schedule. See [SETUP_INVENTORY.md](SETUP_INVENTORY.md).
+
 1. Complete [`SETUP.md`](SETUP.md) and [`ONBOARDING.md`](ONBOARDING.md).
 2. Add the candidate's own facts and search preferences to private files. Never put personal details, credentials, one-time codes, a private employer list or tracker data in this public repository.
 3. Review [`JOB_SEARCH_SOURCES.md`](JOB_SEARCH_SOURCES.md) and enable only sources whose current terms and access method have been checked.

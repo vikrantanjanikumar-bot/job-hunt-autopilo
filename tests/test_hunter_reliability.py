@@ -34,7 +34,7 @@ class HunterTests(unittest.TestCase):
         self.assertEqual(service.list.call_args.kwargs["pageToken"], "next")
 
     def test_cli_expands_window(self):
-        with patch.object(mail, "_cli_read", side_effect=[list(range(100)), list(range(165))]):
+        with patch.object(mail, "_cli_read", side_effect=[list(range(50)), list(range(100)), list(range(165))]):
             self.assertEqual(len(mail.fetch_from_gmail()), 165)
 
     def test_recovers_after_interruption(self):

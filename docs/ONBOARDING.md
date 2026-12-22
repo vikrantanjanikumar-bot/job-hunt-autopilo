@@ -5,9 +5,10 @@ fact: if the user has not said it, ask. Save each answer as soon as it is given.
 
 ## a. Install check
 
+Read [SETUP_INVENTORY.md](SETUP_INVENTORY.md). Run the local setup doctor, ask which optional capabilities the candidate wants, and offer the official installation steps for each missing selected item. Recheck after installation. Verify connected tools with a small read-only test before using them.
+
 Walk through `docs/SETUP.md`. Run each check. Ask the user to install anything missing.
-Do not go on until Claude Code, Python with the packages, and Chrome are working. The
-connectors are optional; note which are missing and use the fallbacks.
+Require the chosen agent and the Python packages needed for the selected stages. Browser access and connectors are optional for discovery; record unavailable capabilities and use the documented fallbacks.
 
 ## b. Collect inputs
 

@@ -38,12 +38,35 @@ def requisition(row):
     return ""
 
 
+def board_id(url):
+    """Namespace numeric identifiers so two boards cannot collide."""
+    p = urlsplit(str(url))
+    if p.scheme != 'https' or not p.hostname or p.netloc != p.hostname:
+        return ''
+    if p.hostname in {'www.linkedin.com', 'linkedin.com', 'in.linkedin.com'}:
+        match = re.fullmatch(r'/jobs/view/(?:[\w-]+-)?(\d+)/?', p.path)
+        if match:
+            return 'linkedin:' + match[1]
+    if p.hostname in {'www.naukri.com', 'naukri.com'}:
+        match = re.fullmatch(r'/job-listings-[\w-]+-(\d{12})/?', p.path)
+        if match:
+            return 'naukri:' + match[1]
+    if p.hostname in {'in.indeed.com','ae.indeed.com','www.indeed.com','sa.indeed.com'} and p.path == '/viewjob':
+        ids = [v for k,v in parse_qsl(p.query, keep_blank_values=True) if k == 'jk']
+        if len(ids) == 1 and re.fullmatch(r'[a-fA-F0-9]{16}', ids[0]):
+            return 'indeed:' + ids[0].lower()
+    return ''
+
+
 def identity(row):
     keys = set()
     for url in (row.get("url"), row.get("direct_url")):
         if url:
             try:
                 keys.add(canonical(url))
+                token = board_id(url)
+                if token:
+                    keys.add(token)
             except ValueError:
                 pass
     return keys
@@ -96,7 +119,16 @@ def read_page(url):
     def get(address, headers):
         with requests.get(address, headers=headers, allow_redirects=False,
                           stream=True, timeout=15) as response:
-            body = response.raw.read(MAX_BYTES + 1, decode_content=True)
+            try:
+                body = response.raw.read(MAX_BYTES + 1, decode_content=True)
+            except Exception as exc:
+                # A connection dropped mid-body raises urllib3 errors (IncompleteRead/ProtocolError),
+                # which callers catching requests.RequestException would miss and crash the whole
+                # scan (employer_watch, 18 Dec 2026). Re-raise as a requests error: the caller
+                # pauses that host and carries on.
+                if isinstance(exc, (requests.RequestException, ValueError)):
+                    raise
+                raise requests.ConnectionError(f"read failed: {type(exc).__name__}") from exc
             if len(body) > MAX_BYTES:
                 raise ValueError("oversize response")
             return response.status_code, body.decode("utf8", "replace")
@@ -136,7 +168,15 @@ def search_pages(scrape, params, capture, pause, warnings):
     while True:
         frame = scrape(**params, offset=offset)
         if capture.messages:
-            raise RuntimeError("provider logged a search error")
+            # Name the provider's own error (429, 403, block...) instead of a bare RuntimeError, and
+            # keep any rows the page did return rather than discarding them (18 Dec 2026).
+            msg = "; ".join(dict.fromkeys(m.strip() for m in capture.messages))[:200]
+            if len(frame):
+                warnings.append(f"{params['site_name'][0]}: '{params['search_term']}' logged an error, "
+                                f"kept {len(frame)} rows and stopped paging: {msg}")
+                yield frame
+                return
+            raise RuntimeError(f"provider logged a search error: {msg}")
         if not len(frame):
             if not offset:
                 warnings.append(f"{params['site_name'][0]}: zero results for {params['search_term']}")

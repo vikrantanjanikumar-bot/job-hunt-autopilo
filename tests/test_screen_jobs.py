@@ -32,7 +32,7 @@ class ScreenJobsTest(unittest.TestCase):
              'industry': 'Information Technology and Services',
              'description': ''},
         ]
-        out = {x['company']: x for x in screen_jobs.screen(jobs, ['Example City'], min_lpa=18)}
+        out = {x['company']: x for x in screen_jobs.screen(jobs, ['Hometown'], min_lpa=18)}
         self.assertLess(out['M']['screen'], 50)
         self.assertTrue(any('pay' in b for b in out['M']['blocked']))
         self.assertGreaterEqual(out['N']['screen'], 50)
@@ -41,6 +41,18 @@ class ScreenJobsTest(unittest.TestCase):
         self.assertIn('MEP/ELV/interiors', out['O']['blocked'])
         self.assertLess(out['P']['screen'], 50)
         self.assertIn('industry mismatch', out['P']['blocked'])
+
+    def test_p6_never_blocks(self):
+        # Candidate rule, 13 Dec 2026: no job is skipped or marked down for Primavera P6.
+        base = 'Project controls manager, MS Project scheduling, EVM, budget, risk, 12 years.'
+        jobs = [{'title': 'Project Controls Manager', 'company': 'A', 'location': 'Pune',
+                 'description': base},
+                {'title': 'Project Controls Manager', 'company': 'B', 'location': 'Pune',
+                 'description': base + ' Primavera P6 is mandatory.'}]
+        out = {x['company']: x for x in screen_jobs.screen(jobs, ['Hometown'])}
+        self.assertEqual(out['A']['screen'], out['B']['screen'])
+        self.assertFalse(out['B']['blocked'])
+        self.assertIn(screen_jobs.P6_LABEL, out['B']['notes'])
 
 
 if __name__ == '__main__':

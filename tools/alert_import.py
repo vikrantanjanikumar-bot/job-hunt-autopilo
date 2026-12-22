@@ -16,8 +16,10 @@ Outputs ``discovery/extra_alerts_<date>.json`` with keys expected by
 import argparse
 import hashlib
 import os
+import shutil
 import time
 import tempfile
+import time
 import base64
 import datetime as dt
 import email.utils
@@ -473,8 +475,8 @@ def import_window(items, checkpoint):
 
 
 def fetch_from_gmail(days: int = 7, max_msgs: int = 0, query: str = "") -> list:
-    # Legacy CLI only exposes --max. Widen until it returns a short window.
-    size = max_msgs or 100
+    # Legacy CLI only exposes --max. Widen in bounded steps so large HTML digests do not hit timeout.
+    size = max_msgs or 50
     while True:
         messages = _cli_read(days, size, query)
         if max_msgs or len(messages) < size:
@@ -492,7 +494,7 @@ def _cli_read(days, max_msgs, query):
         encoding="utf-8",
         errors="replace",
         capture_output=True,
-        timeout=60,
+        timeout=180,
         check=False,
     )
     if proc.returncode != 0:

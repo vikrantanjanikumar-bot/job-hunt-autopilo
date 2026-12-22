@@ -1,5 +1,7 @@
 # Job-application assistant for <Your Name>
 
+First-run setup: read docs/SETUP_INVENTORY.md, run python -I tools/setup_doctor.py, and offer the candidate installation or connection steps for missing selected capabilities. Recheck before live work.
+
 **On the first run, follow docs/ONBOARDING.md; check docs/SETUP.md and ask the user to install anything missing before running stages 1-12.**
 
 Loaded at the start of every session. Standing instructions and facts live here; the live
@@ -42,3 +44,7 @@ queue lives in `RUN_STATE.md`. The procedure is `pipeline/STAGES.md`.
 ## Site notes that save time
 
 Add a line whenever a portal costs time (see `docs/PORTAL_NOTES.md` for a start).
+
+## Current workflow
+
+Before document generation, use `tools/prepack_gate.py` with verified live status, duplicate evidence, confirmed blockers and the candidate's configured pay floor. Unknown pay is allowed; unknown live or duplicate evidence needs review. Use per-job claims for parallel applications. Check receipts before retrying. Each operator uses native tools and performs one factual document check and one form read-back. Follow the candidate's current authorizations and platform requirements. This section supersedes older instructions requiring duplicate review steps or a global application lock.

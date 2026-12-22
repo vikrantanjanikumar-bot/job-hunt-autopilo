@@ -109,11 +109,9 @@ configured **`chrome-devtools`** MCP server scoped to `uploads/`:
      When that happens, switch that tab to the configured **`chrome-devtools` MCP** server (with
      `--workspace` pointed strictly at `<PATH_TO_REPO>/uploads`) and use `upload_file` rather
      than asking the candidate to upload files manually.
-3. **Avoid `"Sign in with Google"` in automated browsers.** Google OAuth blocks CDP/automated
-   browsers (`"This browser or app may not be secure"`). When `Career-site accounts: ALLOWED` is set
-   in `CLAUDE.md` (`docs/ACCOUNTS.md`), create or sign in with an **employer email + password**
-   (`tools/portal_vault.py` + `tools/verify_link.py` + `gmail` CLI). Otherwise let the candidate
-   sign in directly via **LinkedIn** or email/password in the browser window.
+3. **Account access.** Follow docs/ACCOUNTS.md for an authorized employer account.
+   Use a trusted password manager. Do not expose credentials or verification codes in
+   terminal output or chat. Ask the candidate to complete unavailable sign-in steps.
 4. **Audit auto-parsed skills before saving.** After uploading a résumé on ATS portals (especially
    SuccessFactors), expand `Skills`, remove any parser-invented or unverified skill chips, and clear
    the skill-search box before clicking `Save`.
@@ -151,7 +149,7 @@ The bundled workspace plugin registers a `PreToolUse` hook in
 
 - **Gmail / Google Drive / Google Sheets:** Install from Antigravity's Agent Marketplace (or
   configure in `mcp_config.json`) if you want automated stage 3/8 tracker updates, stage 6 email
-  verification (`tools/verify_link.py`), and stage 9 inbox reading.
+  verification using the approved browser workflow, and stage 9 inbox reading.
   - On Windows PowerShell with the `gmail` plugin CLI, run bare commands such as
     `gmail readonly search "<query>" --max 5` and `gmail readonly get <id>` directly without
     piping to POSIX tools (`grep`, `awk`), or use `python -I tools/alert_import.py --from-gmail`

@@ -12,10 +12,10 @@ gate that must pass before the next stage. The candidate's facts and standing ru
 | 2 | Categorise | `job-hunter` | category per posting: role family, region, seniority, portal type | IT, sales, site-construction and junior titles dropped |
 | 3 | Log | `tracker-reconciler` proposes, main session writes | one tracker row per kept posting, stage `Discovery - to read` | row checked by Job ID before any later edit |
 | 4 | Verify then score | `jd-verifier` then `fit-scorer` | posting checked on the employer's own site (still open, real employer, not a duplicate of a tracker row, no fee or 'pay to apply'); country/work-authorization evidence and check date; fit 0-100, blockers, resume variant, JD saved to `discovery/jd/<JobID>_<Employer>.txt` after `tools/posting_guard.py` (fetch with `tools/fetch_posting.py`) | open and genuine; source and access permitted; fit above 50 and no honest blocker; hold unverified rows, otherwise record the skip reason |
-| 5 | Documents | `resume-tailor`, `cover-letter-writer`, then `document-reviewer` | `uploads/..._Resume_<slug>_<date>.pdf` (2 pages), `..._Cover_Letter_<date>.pdf` (1 page); `discovery/review/<JobID>_<Employer>_claims.md` and `_docs.md` | `tools/claim_check.py` clean or every flag approved; document-reviewer verdict PASS |
-| 6 | Prepare application | `form-filler` (one attended browser worker at a time, only where permitted) | answer sheet `discovery/answers/<JobID>.md`; where automation is not permitted, a candidate-ready checklist | stops at the candidate's own logins, OTPs sent by SMS, CAPTCHAs, e-signatures, or a platform restriction; account creation on an employer's own career site only when `CLAUDE.md` allows it, exactly as `docs/ACCOUNTS.md` says |
-| 7 | Review | `application-reviewer` | `tools/review_check.py` on the review page text, then a check by eye of screening answers against the answer sheet | zero mismatches; importer-made rows removed |
-| 8 | Apply and update | candidate or expressly authorized method | candidate reviews and submits; tracker stage `Submitted (<confirmation text>, <date>)`, resume file in column N, date in column O | a confirmation page or email exists |
+| 5 | Documents | main session or document specialist | approved base resume for moderate fits, tailored documents for strong fits or named recruiters | Run `tools/prepack_gate.py` first using verified live, duplicate, pay and mandatory requirement evidence. Configure the candidate's pay floor. Perform one factual check before upload. |
+| 6 | Prepare application | main session | answer sheet from approved facts | Claim the job, use authorized browser access, and hold unknown answers for review. |
+| 7 | Review | main session | checked application | Read back contact, education, experience, answers and selected file once. Escalate ambiguous claims. |
+| 8 | Apply and update | authorized operator | tracker and queue updated by Job ID | Follow the candidate's authorization and platform confirmations. Check portal or email receipt before retrying; mark uncertain submissions for review. |
 | 9 | Monitor and network | `email-monitor` + `tracker-reconciler` + main session | `tools/mail_match.py` places portal mails by rule, the model reads the rest; replies classified; weekly referral/recruiter drafts; tracker next actions | a person's reply is told to the candidate first; candidate sends all outreach |
 | 10 | Interview prep | main session (`interview-prep` skill) | one-file pack: company brief, likely questions, evidence-backed answers, salary line | created as soon as a recruiter screen or interview is offered |
 | 11 | Learn | `outcome-analyst` | weekly funnel counts by lead channel, role family and résumé variant | report denominators and cohort dates; propose changes, do not silently tune from small samples |
@@ -37,8 +37,8 @@ python -I tools\discover.py --hours 48                      # stages 1-2
 python -I tools\screen_jobs.py                            # stage 2, JD reading order only
 python -I tools\ats_watch.py                                # stage 1, listed employers' Greenhouse/Lever/Ashby feeds
 python -I tools\discover.py --extra-only --extra discovery\extra_watch_<date>.json
-python -I tools\portal_vault.py new <host> --email <own>    # stage 6, only under docs/ACCOUNTS.md
-python -I tools\verify_link.py --host <host> discovery\verify_mail.json
+# Follow docs/ACCOUNTS.md for secure account verification.
+# Follow docs/ACCOUNTS.md for secure account verification.
 python -I tools\mail_match.py discovery\mail_raw_<date>.json  # stage 9
 python -I tools\fetch_posting.py <employer job URL> --name <JobID>_<Employer>   # stage 4
 python -I tools\posting_guard.py --html --in discovery\postings\<JobID>_<Employer>.html --out <temp file>
@@ -115,3 +115,7 @@ Three form runs were lost to the usage limit and expired sign-ins. These rules p
 - A bot only has the tools named in its file: a connector (Gmail, Sheets) must be listed there, or the main session does that stage (email-monitor had none on 15 Nov and wasted a run).
 
 Only the coordinator writes tracker changes after rechecking Job IDs and evidence. Hold unverified postings without scoring. Use hunter-strategist for weekly reviews and coverage failures.
+
+## Queue checks
+
+Verify the queue against a fresh tracker export before applying. Recheck immediately before any action that submits an application. Use `tools/apply_queue.py verify` and resolve reported conflicts.

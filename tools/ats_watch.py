@@ -112,9 +112,23 @@ def parse_ashby(emp, data, today):
                 j.get("jobUrl")) for j in data.get("jobs") or []]
 
 
+def parse_smartrecruiters(emp, data, today):
+    company = emp["company"]
+    rows = []
+    for j in data.get("content") or []:
+        if j.get("active") is False or not j.get("id"):
+            continue
+        loc = j.get("location") or {}
+        location = ", ".join(str(loc[k]) for k in ("city", "region", "country") if loc.get(k))
+        url = j.get("postingUrl") or f"https://jobs.smartrecruiters.com/{company}/{j['id']}"
+        rows.append(row(emp, j.get("name"), location, iso_to_date(j.get("releasedDate")), url,
+                        "full description requires posting review"))
+    return rows
+
+
 # ---------- fetchers ----------
 
-DOCUMENTED = ("greenhouse", "lever", "ashby")
+DOCUMENTED = ("greenhouse", "lever", "ashby", "smartrecruiters")
 
 
 def watch(emp, today):
@@ -130,6 +144,26 @@ def watch(emp, today):
     if system == "ashby":
         return parse_ashby(emp, fetch_json(
             f"https://api.ashbyhq.com/posting-api/job-board/{emp['board']}"), today)
+    if system == "smartrecruiters":
+        company = emp["company"]
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", company):
+            raise ValueError("invalid SmartRecruiters company identifier")
+        pages = max(1, min(int(emp.get("max_pages", 5)), 50))
+        rows = []
+        seen = set()
+        for page in range(pages):
+            if page:
+                time.sleep(1)
+            data = fetch_json(f"https://api.smartrecruiters.com/v1/companies/{company}/postings?limit=100&offset={page*100}")
+            batch = parse_smartrecruiters(emp, data, today)
+            fresh = [r for r in batch if r["url"] not in seen]
+            seen.update(r["url"] for r in fresh)
+            rows.extend(fresh)
+            if not fresh or (page+1)*100 >= int(data.get("totalFound") or 0):
+                break
+        else:
+            say(f"{emp['name']}: SmartRecruiters scan capped at {pages*100} postings")
+        return rows
     raise ValueError(f"unknown system {system!r}")
 
 
@@ -146,7 +180,7 @@ def self_test():
         {"text": "Program Manager", "createdAt": 1796342400000, "hostedUrl": "https://y/2",
          "categories": {"location": "Mumbai"}}], today)
     assert lv[0]["posted"] == "2026-12-04"
-    for emp in (wd, {"name": "S", "system": "smartrecruiters"}):
+    for emp in (wd, {"name": "S", "system": "unsupported"}):
         try:
             watch(emp, today)
         except NotAllowed:
@@ -156,7 +190,10 @@ def self_test():
     ab = parse_ashby({"name": "A", "system": "ashby"}, {"jobs": [
         {"title": "PMO Lead", "location": "Remote", "publishedAt": "2026-11-29", "jobUrl": "u"}]}, today)
     assert ab[0]["posted"] == "2026-11-29"
-    say("self-test passed (3 documented feeds; Workday and SmartRecruiters not read)")
+    sr = parse_smartrecruiters({"name": "S", "system": "smartrecruiters", "company": "S"},
+        {"content": [{"id": "123", "name": "PM", "location": {"city": "Pune"}, "releasedDate": "2026-12-01"}]}, today)
+    assert sr[0]["url"] == "https://jobs.smartrecruiters.com/S/123" and sr[0]["location"] == "Pune"
+    say("self-test passed (4 feeds; Workday not read)")
 
 
 def main():
