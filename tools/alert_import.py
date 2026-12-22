@@ -15,6 +15,8 @@ Outputs ``discovery/extra_alerts_<date>.json`` with keys expected by
 """
 import argparse
 import hashlib
+import os
+import time
 import tempfile
 import base64
 import datetime as dt
@@ -375,11 +377,41 @@ def extract_rows_from_messages(messages: list, today: dt.date = None) -> list:
     return rows
 
 
+def _temp_dir(path):
+    base = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / "jobhunt"
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+        return base
+    except OSError:
+        return path.parent
+
+
 def write_json(path, data):
+    path = Path(path)
     path.parent.mkdir(exist_ok=True, parents=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    Path(f.name).replace(path)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=_temp_dir(path), suffix=".tmp", delete=False, mode="w", encoding="utf8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+            tmp_path = Path(f.name)
+        for attempt in range(5):
+            try:
+                tmp_path.replace(path)
+                tmp_path = None
+                return
+            except OSError as exc:
+                if getattr(exc, "winerror", None) == 17 or exc.errno == 18:  # cross-device link
+                    shutil.copyfile(tmp_path, path)
+                    return
+                if attempt == 4:
+                    raise
+                time.sleep(0.15 * (attempt + 1))
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
 
 
 def gmail_pages(service, query, limit=0):
