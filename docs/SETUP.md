@@ -2,8 +2,6 @@
 
 Start with [SETUP_INVENTORY.md](SETUP_INVENTORY.md) for the complete capability inventory, local setup doctor and verification steps. Ask the candidate which optional tools to enable.
 
-Read [FIELD_GUIDE.md](FIELD_GUIDE.md) for setup lessons, the optional submit guard, and features outside this public snapshot.
-
 The agent walks you through this list on the first run. For each item it runs the check and
 tells you what is missing. Install what is missing, then say "done" and it checks again.
 

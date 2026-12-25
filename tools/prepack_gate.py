@@ -3,6 +3,7 @@
 Input JSON: live (true/false/null), duplicate (true/false/null),
 mandatory_blockers (list of confirmed conflicts), pay_upper_lpa (number/null).
 The pay floor comes from "pay_floor_lpa" in the input, else in tools/discover_config.json.
+experience_asked (text such as "4-7 years", or null when the posting states none), title, location.
 Unknown pay is allowed. Unknown live/duplicate evidence requires review.
 """
 import argparse
@@ -11,6 +12,9 @@ import math
 from pathlib import Path
 import re
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import screen_jobs  # noqa: E402
 
 P6 = re.compile(r"\b(?:oracle\s+)?(?:primavera(?:\s+p6)?|p6)\b", re.I)
 P6_FILLER = set("""a an and are as at certificate certification certified experience expert expertise
@@ -50,6 +54,14 @@ def evaluate(job):
     floor = job.get("pay_floor_lpa", configured_floor())
     if pay is not None and floor is not None and pay < floor:
         reasons.append("shown pay ceiling below the floor")
+    kind = said = ""
+    if job.get("experience_asked"):
+        if not isinstance(job["experience_asked"], str):
+            raise ValueError("experience_asked must be text or null")
+        kind, said = screen_jobs.level({"title": job.get("title"), "location": job.get("location"),
+                                        "description": job["experience_asked"] + " experience"})
+    if kind == "junior":
+        reasons.append("junior: " + said)
     reasons.extend(blockers)
     if reasons:
         return {"decision": "skip", "reasons": reasons}
@@ -62,6 +74,10 @@ def evaluate(job):
         missing.append("verify duplicate identity")
     if "mandatory_blockers" not in job:
         missing.append("review mandatory requirements")
+    if "experience_asked" not in job:
+        missing.append("record the experience asked (experience_asked)")
+    if kind == "check":
+        missing.append("low experience for a manager title, " + said + ": check level and pay")
     if missing:
         return {"decision": "review", "reasons": missing}
     return {"decision": "ready", "reasons": []}

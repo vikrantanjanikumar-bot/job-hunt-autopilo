@@ -7,7 +7,7 @@ from urllib.parse import urlsplit, parse_qs
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import portal_search as ps, employer_watch as ew, hunter_enrichment as he
-import posting_guard, hunter, employer_pages
+import posting_guard, hunter, employer_pages, jd_store, decision_log
 from bs4 import BeautifulSoup
 
 def load(f):
@@ -116,8 +116,36 @@ def cached(rows,files):
                             x[field] = src[field]
                 break
 
+def from_store(rows,root=jd_store.DEFAULT_ROOT):
+    """Use a description any of the AIs has already read. Same employer and title checks as a fresh read."""
+    index=jd_store._load_index(root)
+    found=0
+    for x in rows:
+        meta=index.get(jd_store.posting_id(x['url'])) if not x.get('jd_evidence') else None
+        if meta:
+            text,_=jd_store.get_jd(meta['posting_id'],root=root)
+            src=dict(meta,description=text)
+            found+=accept(x,src,'shared store') or adopt(x,src,'shared store')
+    return found
+
+CLOSED=('expired','HTTP 404','HTTP 410')
+NO_TEXT=('short text','snippet only','identity review','guard review','id mismatch')
+
+def note_tries(rows,out,path=decision_log.DEFAULT_LOG):
+    """Remember carried-over Naukri pages that gave no text, so the next run reads different ones."""
+    visited={x['url']:x.get('reason') for x in load(out/'naukri.json')} if (out/'naukri.json').exists() else {}
+    notes=[]
+    for x in rows:
+        reason=visited.get(x['url'])
+        if x.get('review')=='carried over' and reason in CLOSED+NO_TEXT:
+            notes.append(dict(url=x['url'],employer=x.get('company'),title=x.get('title'),city=x.get('location'),
+                              decision='closed' if reason in CLOSED else 'recheck',reason='Naukri page: '+reason,who='hunt'))
+    if notes:decision_log.append_decisions(notes,path=path)
+    return len(notes)
+
 def recover(rows,out):
     ps.register_directory(ew.OUT/'careers_directory.csv')
+    ps.register_workday_config(Path(__file__).resolve().parent/'ats_watch_config.json')
     identified=Path('codex_runs/employer_watch/portal_identification.json')
     if identified.exists():
         for name,meta in load(identified).items():
@@ -132,7 +160,7 @@ def recover(rows,out):
         if x.get('jd_evidence'):continue
         url=x['url']
         host=urlsplit(url).hostname
-        if x['site'].startswith('career-site:') and host in set(sites)|set(employer_pages.HOSTS)|set(ew.FEEDS)|{urlsplit(v).hostname for v in ps.LANDINGS.values()}:
+        if host=='jobs.smartrecruiters.com' or (x['site'].startswith('career-site:') and host in set(sites)|set(employer_pages.HOSTS)|set(ew.FEEDS)|{urlsplit(v).hostname for v in ps.LANDINGS.values()}):
             groups[host].append(x)
     def worker(pair):
         host,items=pair
@@ -146,10 +174,12 @@ def recover(rows,out):
             tmp=dict(x,description='')
             try:
                 if host=='jobs.smartrecruiters.com':
-                    ew.smart_details(items)
-                    for j in items:
-                        if not accept(j,j,'smartrecruiters'):
-                            j.update(description='',reason=j.get('detail_check','no text'))
+                    # smart_details only reads site=='career-site:smartrecruiters'; wrap non-career-site rows safely.
+                    proxies=[dict(j,description='',site='career-site:smartrecruiters') for j in items]
+                    ew.smart_details(proxies)
+                    for j,proxy in zip(items,proxies):
+                        if not accept(j,proxy,'smartrecruiters'):
+                            j.update(description='',reason=proxy.get('detail_check','no text'))
                     break
                 if site and site[0] in ('oracle','workday','phenom') and x['site']=='career-site:'+site[0]:
                     uid=x.get('requisition_id','')
@@ -169,6 +199,26 @@ def recover(rows,out):
     with ThreadPoolExecutor(6) as pool:list(pool.map(worker,groups.items()))
 
 
+def adopt(row,source,method):
+    """Same posting number, but the listing's names differ (glued alert text, legal versus brand name): use the
+    posting's own title and employer, keep the listed ones, then check the text as usual."""
+    title,company=(str(source.get(k) or '').strip() for k in ('title','company'))
+    if not title or not company:return False
+    ours=set(norm(str(row.get('title'))+' '+str(row.get('company'))).split())
+    theirs=[w for w in norm(title).split() if len(w)>2]
+    if not theirs or sum(w in ours for w in theirs)*2<len(theirs):return False
+    # The employer must be recognisable in the listing or its address, or this is somebody else's posting.
+    known=ours|set(norm(urlsplit(row.get('url') or '').path).split())
+    names=[w for w in norm(company).split() if len(w)>2 and w not in ('private','limited','ltd','pvt','india','group','the','and','services','technologies')]
+    if not any(w in known for w in names or norm(company).split()):return False
+    old={k:row.get(k) for k in ('title','company')}
+    row.update(title=title,company=company)
+    if not accept(row,source,method):
+        row.update(old)
+        return False
+    if any(norm(old[k])!=norm(row[k]) for k in old):row['listed_as']=old
+    return True
+
 def naukri_info(row,info):
     uid=key(row['url'])
     if uid!='naukri:'+str(info.get('jobId')):return 'id mismatch'
@@ -177,7 +227,9 @@ def naukri_info(row,info):
     if not check['verdict'].startswith('posting_guard: clean'):return 'guard review'
     src=dict(title=info.get('title'),company=(info.get('companyDetail') or {}).get('name'),description=text)
     if len(text.strip())<200:return 'short text'
-    if accept(row,src,'Naukri job details'):return 'read'
+    if accept(row,src,'Naukri job details') or adopt(row,src,'Naukri job details'):return 'read'
+    if all(norm(row.get(k)) == norm(src[k]) for k in ('company','title')) and len(text.strip()) < 800:
+        return 'snippet only'
     return 'identity review'
 
 def naukri(rows,out):
@@ -193,7 +245,7 @@ def naukri(rows,out):
         return policy[u]
     for x in rows:
         k=key(x['url'])
-        if not k or not k.startswith('naukri:') or x.get('jd_evidence'):continue
+        if not k or not k.startswith('naukri:') or x.get('jd_evidence') or x.get('store_only'):continue
         if x['url'] in saved and saved[x['url']].get('jd_evidence'):continue
         uid=k.split(':')[1]
         url=root+uid
@@ -259,7 +311,7 @@ def public_boards(rows,out,reader=hunter.read_page):
     done=[]
     for x in rows:
         k=key(x['url']) or ''
-        if not k.startswith(('indeed:','linkedin:')) or x.get('jd_evidence'):continue
+        if not k.startswith(('indeed:','linkedin:')) or x.get('jd_evidence') or x.get('store_only'):continue
         host=urlsplit(x['url']).hostname
         if k.startswith('linkedin:') and not linkedin_jd.opted_in():paused[host]='disabled'
         if host in paused:
@@ -274,6 +326,51 @@ def public_boards(rows,out,reader=hunter.read_page):
         done.append(x)
         he.save(out/'public.json',done)
 
+
+def agency_page(row,html):
+    """Shine and Michael Page job pages: one JobPosting block, or the visible article under a matching heading."""
+    import datetime as dt
+    soup=BeautifulSoup(html,'html.parser')
+    shine=(urlsplit(row['url']).hostname or '').endswith('shine.com')
+    posts=[]
+    for tag in soup.select('script[type="application/ld+json"]'):
+        try:data=json.loads(tag.get_text(),strict=False)
+        except ValueError:continue
+        posts.extend(o for o in (data if isinstance(data,list) else [data]) if isinstance(o,dict) and o.get('@type')=='JobPosting')
+    if len(posts)>1:return 'ambiguous postings'
+    info=posts[0] if posts else {}
+    end=str(info.get('validThrough') or '')[:10]
+    # Michael Page prints an end date that is only a feed refresh date.
+    if shine and end and end<dt.date.today().isoformat():return 'expired'
+    heading=soup.select_one('h1')
+    title=info.get('title') or (heading.get_text(' ',strip=True) if heading else '')
+    org=info.get('hiringOrganization')
+    company=(org.get('name') if isinstance(org,dict) else '') if shine else row.get('company')
+    raw=info.get('description') or ''
+    article=soup.select_one('article, [class*=jobDescription], [class*=job-desc]')
+    if len(BeautifulSoup(raw,'html.parser').get_text(' ',strip=True))<400 and article:raw=str(article)
+    text,check=posting_guard.guard(raw,'html')
+    if not check['verdict'].startswith('posting_guard: clean'):return 'guard review'
+    if adopt(row,dict(title=title,company=company or row.get('company'),description=text),'agency page'):
+        if info.get('datePosted') and not row.get('posted'):row['posted']=str(info['datePosted'])[:10]
+        return 'read'
+    return 'short text' if len(text.strip())<800 else 'identity or text review'
+
+def agencies(rows,out,reader=hunter.read_page):
+    paused={}
+    done=[]
+    for x in rows:
+        host=urlsplit(x['url']).hostname or ''
+        if x.get('jd_evidence') or not re.search(r'(^|\.)(shine\.com|michaelpage\.(com|ae|co\.in))$',host):continue
+        if host in paused:x['reason']='host paused: '+paused[host]
+        else:
+            time.sleep(3)
+            try:x['reason']=agency_page(x,reader(x['url']))
+            except (OSError,ValueError,TypeError,AttributeError) as e:
+                x['reason']=str(e) if isinstance(e,PermissionError) else type(e).__name__
+                if isinstance(e,OSError) and str(e)!="robots":paused[host]=x['reason']
+        done.append(x)
+        he.save(out/'agencies.json',done)
 
 def direct_fallback(rows,out):
     """Read a fixed approved employer detail link only, never a search or application form."""
@@ -317,19 +414,32 @@ def ended(value, now=None):
         return False
 
 
-def finish(rows,out):
+def _is_stale(posted_str, max_age_days, today=None):
+    import datetime as dt
+    if not max_age_days or max_age_days <= 0 or not posted_str:
+        return False
+    today = today or dt.date.today()
+    try:
+        posted = dt.date.fromisoformat(str(posted_str)[:10])
+    except ValueError:
+        return False
+    return posted < (today - dt.timedelta(days=max_age_days))
+
+
+def finish(rows,out,max_age_days=30):
     byurl={r['url']:r for r in rows}
-    for f in [out/'public.json',out/'naukri.json',out/'direct.json',*out.glob('*.*.json')]:
+    for f in [out/'public.json',out/'naukri.json',out/'agencies.json',out/'direct.json',*out.glob('*.*.json')]:
         if not f.exists():continue
         for item in load(f):
             row=byurl.get(item['url'])
             if row is None or row.get('jd_evidence'):continue
+            if item.get('listed_as') and item.get('jd_evidence'):row.update(title=item['title'],company=item['company'],listed_as=item['listed_as'])
             if item.get('jd_evidence') and accept(row,item,item['jd_evidence']):continue
             row['reason']=item.get('reason') or 'no confirmed description'
     ready=[]
     pending=[]
     nk=load(out/'naukri.json') if (out/'naukri.json').exists() else []
-    stopped=nk and nk[-1].get('reason') not in ('read','expired','short text','identity review','guard review','id mismatch','HTTP 404','HTTP 410')
+    stopped=nk and nk[-1].get('reason') not in ('read','expired','short text','snippet only','identity review','guard review','id mismatch','HTTP 404','HTTP 410')
     for row in rows:
         if row.get('jd_evidence'):
             row.pop('reason',None)
@@ -351,12 +461,28 @@ def finish(rows,out):
         pay = screen_jobs._low_pay_label(x, threshold)
         if x.get('board_closed'):
             x['hold'] = 'board closed'
+            x['reason'] = x['hold']
             excluded.append(x)
             continue
         if pay or ended(x.get("posting_end") or x.get("expires")):
             x["hold"] = "posting ended" if not pay else "below pay floor: " + pay
+            x["reason"] = x["hold"]
             excluded.append(x)
             continue
+        # An opening the employer still lists on its own site has no age limit.
+        if not str(x.get("site") or "").startswith("career-site:") and _is_stale(x.get("posted"), max_age_days):
+            x["hold"] = f"stale (>{max_age_days} days)"
+            x["reason"] = x["hold"]
+            excluded.append(x)
+            continue
+        kind, said = screen_jobs.level(x)
+        if kind == 'junior':
+            x['hold'] = 'junior: ' + said
+            x['reason'] = x['hold']
+            excluded.append(x)
+            continue
+        if kind == 'check':
+            x['level_check'] = said
         signature=tuple(norm(x.get(field,'')) for field in ('company','location','description'))
         match=discover.in_tracker(x['company'],x['title'],tracker,x)
         if match:x['tracker_check']=match
@@ -395,6 +521,7 @@ def main():
     p.add_argument('--indeed-details',type=Path,help='Saved Indeed connector results (JSON list)')
     p.add_argument('--live',action='store_true')
     p.add_argument('--resume',action='store_true')
+    p.add_argument('--max-age-days',type=int,default=30,help='exclude postings older than N days from scoring_input.json (0 disables)')
     a=p.parse_args()
     a.out.mkdir(parents=True,exist_ok=True)
     rows=batch(a.files,a.limit)
@@ -412,6 +539,8 @@ def main():
                 if isinstance(record, dict) and indeed_evidence(row, record):
                     break
     cached(rows,[*chrome_files,*a.files,*recent,*([cache] if cache.exists() else [])])
+    if a.live:
+        print(from_store(rows),'descriptions taken from the shared store',flush=True)
     original=a.out/'batch.json'
     if original.exists():
         prior=load(original)
@@ -424,12 +553,15 @@ def main():
     he.save(original,rows)
     if a.live:
         if a.resume:
-            finish(rows,a.out)
-        with ThreadPoolExecutor(3) as pool:
-            futures=[pool.submit(fn,rows,a.out) for fn in (recover,public_boards,naukri)]
+            finish(rows,a.out,max_age_days=a.max_age_days)
+        with ThreadPoolExecutor(4) as pool:
+            futures=[pool.submit(fn,rows,a.out) for fn in (recover,public_boards,naukri,agencies)]
             for f in futures:f.result()
         direct_fallback(rows,a.out)
-    finish(rows,a.out)
+    finish(rows,a.out,max_age_days=a.max_age_days)
+    if a.live:
+        jd_store.save_many([x for x in rows if x.get('jd_evidence')],source='board_jd')
+        note_tries(rows,a.out)
     allrows=load(a.files[0])
     for x in rows:
         if x['snapshot']==a.files[0].name and x.get('jd_evidence'):

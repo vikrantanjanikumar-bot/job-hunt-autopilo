@@ -16,9 +16,10 @@ Commands (run from the AI JOB root with the jobtools venv python, -I):
   render                                                rewrite APPLY_QUEUE.md only
 
 Order: deadline within 5 days first, then lane (home, india, gulf, overseas, recheck),
-then fit (high first), then Job ID (newest first). Rows are never deleted: done rows stay in
-the CSV with their stage and date.
+then jobs added in the last 7 days before older ones, then fit (high first), then Job ID (newest
+first). Rows are never deleted: done rows stay in the CSV with their stage and date.
 """
+import time
 import argparse
 import csv
 import datetime as dt
@@ -55,7 +56,14 @@ def save(rows, path=CSV_PATH, md_path=MD_PATH):
         w.writeheader()
         for r in rows:
             w.writerow({k: r.get(k, "") for k in FIELDS})
-    tmp.replace(path)
+    for attempt in range(5):  # OneDrive or the virus scanner can hold the file for a moment
+        try:
+            tmp.replace(path)
+            break
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.3 * (attempt + 1))
     render(rows, md_path)
 
 
@@ -75,11 +83,15 @@ def sort_key(r, ref=None):
         except ValueError:
             pass
     lane = LANES.index(r["lane"]) if r.get("lane") in LANES else len(LANES)
+    try:  # a posting found this week still has a hiring team reading applications
+        older = 0 if (ref - dt.date.fromisoformat(r.get("added") or "")).days <= 7 else 1
+    except ValueError:
+        older = 1
     try:
         fit = -int(r.get("fit") or 0)
     except ValueError:
         fit = 0
-    return (urgent, lane, fit, -job_num(r["job"]))
+    return (urgent, lane, older, fit, -job_num(r["job"]))
 
 
 def ordered(rows, include_done=False):

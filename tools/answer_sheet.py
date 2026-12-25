@@ -30,13 +30,21 @@ def degree_choice(policy, options, explanation=False):
     return None
 
 
+def in_uploads(path):
+    """Path below uploads/: a resume written for one job sits in uploads/<JobID>/."""
+    parts = [p for p in path.replace('\\', '/').split('/') if p]
+    if 'uploads' in parts:
+        return '/'.join(parts[parts.index('uploads') + 1:])
+    return parts[-1] if os.path.isabs(path) else '/'.join(parts)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('job', help='Job ID used for the answer-sheet filenames')
     parser.add_argument('employer')
     parser.add_argument('role')
     parser.add_argument('portal', choices=PORTALS)
-    parser.add_argument('resume', help='Resume filename in uploads/')
+    parser.add_argument('resume', help='Resume in uploads/, with its job folder if it has one')
     parser.add_argument('cover', nargs='?', default='', help='Optional cover-letter filename in uploads/')
     parser.add_argument('--abroad', action='store_true', help='Use the international salary field')
     parser.add_argument('--consent', action='store_true', help='Record consent approved for this job')
@@ -47,8 +55,9 @@ def main():
     job, employer, role = parsed.job, parsed.employer, parsed.role
     portal, resume, cover = parsed.portal, parsed.resume, parsed.cover
     abroad, consent, url = parsed.abroad, parsed.consent, parsed.url
+    resume, cover = in_uploads(resume), in_uploads(cover)
     for f in (resume, cover):
-        if f and not os.path.isfile(os.path.join(ROOT, 'uploads', os.path.basename(f))):
+        if f and not os.path.isfile(os.path.join(ROOT, 'uploads', f)):
             sys.exit('File not found in uploads: ' + f)
     with open(os.path.join(HERE, 'form_facts.json'), encoding='utf-8') as fh:
         facts = json.load(fh)
@@ -60,8 +69,8 @@ def main():
     out = ['# Answer sheet %s - %s, %s' % (job, employer, role), '']
     if url:
         out += ['Apply link: ' + url, '']
-    out += ['## Documents (folder uploads/)', '- Resume: ' + os.path.basename(resume)]
-    out.append('- Cover letter: ' + (os.path.basename(cover) if cover else 'none for this job'))
+    out += ['## Documents (folder uploads/)', '- Resume: ' + resume]
+    out.append('- Cover letter: ' + (cover or 'none for this job'))
     out += ['- Remove any older resume or letter the portal has kept.', '',
             '## Portal notes', 'Read the %s section of `docs/PORTAL_NOTES.md` and the '
             '"All portals" list there. Nothing else.' % portal, '',

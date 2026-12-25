@@ -18,6 +18,11 @@ def read(path):
         return list(csv.DictReader(handle))
 
 
+def optional(path):
+    """Private side files may not exist yet (new installation, separate hunt folder)."""
+    return read(path) if path.is_file() else []
+
+
 def write(path, rows):
     tmp = path.with_suffix(".part")
     with tmp.open("w", encoding="utf-8-sig", newline="") as handle:
@@ -77,7 +82,7 @@ def merge(source, portals, targets, review):
 def integrate(folder):
     base = folder / "employer_portals.csv"
     watch = sorted(folder.glob("company_portal_watchlist*.csv"))[-1]
-    decisions = read(folder / "issuer_review.csv")
+    decisions = optional(folder / "issuer_review.csv")
     portals, targets = read(base), read(watch)
     rows = merge(read(folder / "careers_directory.csv"), portals, targets,
                  {r["symbol"]: r for r in decisions})
@@ -127,7 +132,7 @@ def monitor(folder, reports, today, existing, budget=16, reader=check):
     if not file.exists():
         return {}, {}
     rows = read(file)
-    pins = {r["symbol"]: r["approved_url"] for r in read(folder / "issuer_review.csv")}
+    pins = {r["symbol"]: r["approved_url"] for r in optional(folder / "issuer_review.csv")}
     cache = reports / "issuer_checks.json"
     state = json.loads(cache.read_text(encoding="utf8")) if cache.exists() else {}
     used = sum(v["day"] == str(today) for v in state.values())

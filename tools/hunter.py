@@ -84,6 +84,18 @@ def compare(a, b):
     return "review"
 
 
+PLACE_NOISE = set("""india in ind gujarat gj maharashtra mh karnataka ka telangana ts tamil nadu tn haryana hr uttar pradesh up
+rajasthan andhra ap west bengal wb kerala kl odisha delhi ncr united arab emirates uae ae saudi arabia ksa sa qatar qa oman om
+kuwait kw bahrain bh asia middle east emirate governorate province region state office remote hybrid onsite multiple
+locations location all and or of the city new greater north south navi""".split())
+
+
+def same_place(a, b):
+    """True or False when both name a city or district, None when either is only a country or state."""
+    x, y = ({w for w in re.findall(r"[^\W\d_]{3,}", (v or "").casefold()) if w not in PLACE_NOISE} for v in (a, b))
+    return bool(x & y) if x and y else None
+
+
 def structured_job(markup):
     from bs4 import BeautifulSoup
     from posting_guard import guard
@@ -162,10 +174,16 @@ def enrich(job, approved, today, reader=read_page):
     return status
 
 
-def search_pages(scrape, params, capture, pause, warnings):
-    """Request further pages only when the last one was full and made progress."""
-    offset, seen = 0, set()
+def search_pages(scrape, params, capture, pause, warnings, max_pages=0):
+    """Request further pages only when the last one was full and made progress.
+
+    `max_pages` (0 = no limit) ends a broad search: on 23 Dec 2026 one Naukri search ran to 121 pages."""
+    offset, seen, pages = 0, set(), 0
     while True:
+        if max_pages and pages >= max_pages:
+            warnings.append(f"{params['site_name'][0]}: stopped after {pages} pages of '{params['search_term']}'")
+            return
+        pages += 1
         frame = scrape(**params, offset=offset)
         if capture.messages:
             # Name the provider's own error (429, 403, block...) instead of a bare RuntimeError, and

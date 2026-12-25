@@ -15,6 +15,8 @@ import discover
 
 PREFIX = {}
 HOSTS = {}
+# Confirmed non-SuccessFactors hosts (e.g. HTTP 303 -> JS/Phenom landing page); keep out of HOSTS.
+NON_SUCCESSFACTORS_HOSTS = {}
 TERMS = ("project", "program", "planning", "PMO")
 
 
@@ -88,6 +90,13 @@ def search(host, get=requests.get, pause=time.sleep, completed_terms=()):
     def read(path, **kwargs):
         r = get(root + path, timeout=12, headers={"User-Agent": ats_watch.UA},
                 allow_redirects=False, **kwargs)
+        if r.status_code == 303 and r.headers.get("Location"):
+            loc = urljoin(root + path, r.headers["Location"])
+            dest = urlsplit(loc)
+            if dest.scheme == "https" and dest.netloc == host:
+                next_path = dest.path + (f"?{dest.query}" if dest.query else "")
+                r = get(root + next_path, timeout=12, headers={"User-Agent": ats_watch.UA},
+                        allow_redirects=False, **kwargs)
         if r.status_code == 404 and path == "/robots.txt":
             return ""
         if r.status_code != 200:
@@ -186,7 +195,7 @@ def details(rows, health, today, cfg, reader=None, pause=time.sleep):
         match = discover.in_tracker(row["company"], row["title"], tracker, row)
         if match:
             row["tracker_check"] = match
-            if not match.startswith("review "):
+            if not match.startswith(("review ", "elsewhere ")):
                 row["detail_check"] = "already tracked"
                 continue
         if host in stopped:

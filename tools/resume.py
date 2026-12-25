@@ -35,8 +35,9 @@ pdfmetrics.registerFontFamily('Tahoma', normal='Tahoma', bold='TahomaBd',
 NAVY = HexColor('#1F3864')
 SIZE = 10.3
 body = ParagraphStyle('body', fontName='Tahoma', fontSize=SIZE, leading=SIZE * 1.33, spaceAfter=3)
+# The gap after the name matters: without it some PDF readers join it to the headline.
 name = ParagraphStyle('name', fontName='TahomaBd', fontSize=19, leading=23, textColor=NAVY,
-                      alignment=TA_CENTER)
+                      alignment=TA_CENTER, spaceAfter=7)
 headline = ParagraphStyle('headline', fontName='TahomaBd', fontSize=10.5, leading=14,
                           textColor=NAVY, alignment=TA_CENTER)
 contact = ParagraphStyle('contact', parent=body, alignment=TA_CENTER, fontSize=9.6, spaceAfter=2)
@@ -55,6 +56,11 @@ def bullets(items):
     return [Paragraph(t, bullet, bulletText='•') for t in items]
 
 
+def labelled(items):
+    """Bullets whose label before the dash is bold, so a quick reader can scan the labels alone."""
+    return bullets([re.sub(r'^([^—<]{3,60}) — ', r'<b>\1</b> — ', t) for t in items])
+
+
 def build(c, key, out):
     v = c['variants'][key]
     doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm,
@@ -62,20 +68,43 @@ def build(c, key, out):
                             title='Resume - ' + c['name'], author=c['name'])
     s = [Paragraph(c['name'], name), Paragraph(v['headline'], headline),
          Paragraph(c['contact'], contact)]
+    # layout 'master' follows the approved general-purpose resume; the default is the list layout.
+    master = c.get('layout') == 'master'
     s += sec('PROFILE') + [Paragraph(v['profile'], body)]
-    s += sec('CORE SKILLS') + [Paragraph(', '.join(v['skills']), body),
-                               Paragraph('<b>Tools:</b> ' + c['tools'], body)]
+    if master:
+        s.append(Paragraph('Languages: ' + c['languages'], body))
+    if c.get('highlights'):
+        s += sec('CAREER HIGHLIGHTS' if master else 'KEY ACHIEVEMENTS') + labelled(c['highlights'])
+    later = bool(c.get('skills_after_experience'))  # puts the job itself higher on page one
+    if c.get('skills_as_bullets'):
+        tools = [c['tools_line']] if later and c.get('tools_line') else []  # one skills section, not two
+        skills = sec('CORE SKILLS') + labelled(v['skills'] + tools)
+    else:
+        skills = sec('CORE SKILLS') + [Paragraph(', '.join(v['skills']), body),
+                                       Paragraph('<b>Tools:</b> ' + c['tools'], body)]
+    s += [] if later else skills
     s += sec('PROFESSIONAL EXPERIENCE')
     s += [Paragraph(c['employer'], strong), Paragraph(c['title'], strong),
           Paragraph(c['role_summary'], body)]
+    if c.get('role_bullets'):
+        items = c['role_bullets']
+        s += bullets([items[i] for i in c.get('role_order', {}).get(key, range(len(items)))])
+    head = [Paragraph(c['programmes_heading'], strong)] if c.get('programmes_heading') else []
     for p in c['programmes']:
         order = p.get('order', {}).get(key, range(len(p['bullets'])))
         items = [p['bullets'][i] for i in order]
-        s.append(KeepTogether([Paragraph(p['head'], strong)] + bullets(items)))
+        s.append(KeepTogether(head + [Paragraph(p['head'], strong)] + bullets(items)))
+        head = []
+    s += skills if later else []
+    if master and not (later and c.get('tools_line')):
+        s += sec('TECHNICAL SKILLS') + [Paragraph(c['tools'], body)]
     s += sec('EDUCATION') + bullets(c['education'])
-    s += sec('CERTIFICATIONS AND TRAINING') + bullets(c['certifications'])
-    s += sec('AWARDS') + bullets(c['awards'])
-    s += sec('LANGUAGES') + [Paragraph(c['languages'], body)]
+    if master and not c.get('split_awards'):
+        s += sec('CERTIFICATIONS AND RECOGNITION') + bullets(c['certifications'] + c['awards'])
+    else:
+        s += sec('CERTIFICATIONS' if master else 'CERTIFICATIONS AND TRAINING') + bullets(c['certifications'])
+        s += sec('AWARDS') + bullets(c['awards'])
+        s += [] if master else sec('LANGUAGES') + [Paragraph(c['languages'], body)]
     doc.build(s)
     r = PdfReader(out)
     text = ' '.join(pg.extract_text(extraction_mode='layout') for pg in r.pages)
@@ -89,5 +118,9 @@ with open(sys.argv[1], encoding='utf-8') as f:
     content = json.load(f)
 folder = sys.argv[2]
 suffix = sys.argv[3] if len(sys.argv) > 3 else ''
+if content.get('font_size'):  # long approved wording can ask for smaller body text
+    for style in (body, strong, bullet):
+        style.fontSize = content['font_size']
+        style.leading = content['font_size'] * 1.27
 for k, var in content['variants'].items():
     build(content, k, os.path.join(folder, var['file'] + suffix + '.pdf'))

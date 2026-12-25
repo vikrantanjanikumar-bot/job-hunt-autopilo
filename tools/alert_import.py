@@ -17,7 +17,6 @@ import argparse
 import hashlib
 import os
 import shutil
-import time
 import tempfile
 import time
 import base64
@@ -41,7 +40,8 @@ DEFAULT_QUERY = (
     'newer_than:{days}d ('
     'from:jobalerts-noreply@linkedin.com OR from:jobs-listings@linkedin.com OR '
     'from:naukri.com OR from:indeed.com OR from:glassdoor.com OR from:foundit.in OR from:shine.com OR '
-    'from:naukrigulf.com OR from:successfactors.com OR from:myworkday.com'
+    'from:naukrigulf.com OR from:successfactors.com OR from:myworkday.com OR from:iimjobs.com OR '
+    'from:bayt.com OR from:gulftalent.com OR from:michaelpage.co.in'
     ')'
 )
 
@@ -215,6 +215,15 @@ def canonicalize_job_url(url: str):
     if (host == "iimjobs.com" or host.endswith(".iimjobs.com")) and "/j/" in path.lower():
         return "gmail-alert:iimjobs", f"https://www.iimjobs.com{path}"
 
+    if (host == "bayt.com" or host.endswith(".bayt.com")) and re.search(r"/jobs/[^/]+-\d+/?$", path):
+        return "gmail-alert:bayt", f"https://www.bayt.com{path}"
+    if (host == "gulftalent.com" or host.endswith(".gulftalent.com")) and re.search(r"/jobs/[^/]+-\d+/?$", path):
+        return "gmail-alert:gulftalent", f"https://www.gulftalent.com{path}"
+    # Most Michael Page mail links are per-recipient click trackers; only the direct ones count here
+    # (its full list is read by your own page reader).
+    if re.fullmatch(r"(?:www\.)?michaelpage\.(?:co\.in|ae|com)", host) and "/job-detail/" in path:
+        return "gmail-alert:michaelpage", f"https://{host}{path}"
+
     if (host == "myworkdayjobs.com" or host.endswith(".myworkdayjobs.com")) and "/job/" in path.lower():
         return "gmail-alert:workday", f"https://{host}{path}"
     if (host == "greenhouse.io" or host.endswith(".greenhouse.io")) and "/jobs/" in path.lower():
@@ -240,6 +249,88 @@ def _parse_email_date(date_str: str, fallback_date: dt.date) -> str:
     return ""
 
 
+_GD_EST_TAIL = re.compile(
+    r"(?:Easy\s*Apply|(?:\$|₹|£|€)\s*[\d,.]+[KkMm]?\s*(?:-\s*(?:\$|₹|£|€)\s*[\d,.]+[KkMm]?)?\s*\((?:Employer|Glassdoor)\s+est\.?\)|\b\d+[dhw]\b).*$",
+    re.I,
+)
+_GD_SALARY_SPLIT = re.compile(r"\s*(?:\$|₹|£|€)\s*[\d,.]+[KkMm]?(?:\s*[-–]\s*(?:\$|₹|£|€)?\s*[\d,.]+[KkMm]?)?.*$")
+_GD_LOC_GLUE = re.compile(
+    r"^(.*?[a-z\u00c0-\u024f0-9.)])([A-Z\u00c0-\u024f][a-zA-Z\u00c0-\u024f .'-]+(?:,\s*[A-Z]{2})?)$"
+)
+_GD_KNOWN_LOC_TAIL = re.compile(
+    r"^(.*?(?:[a-z\u00c0-\u024f0-9.)]|\b(?:II|III|IV|V)))("
+    r"United States|United Kingdom|India|Remote|"
+    r"[A-Z][a-zA-Z\u00c0-\u024f]+(?:\s+[A-Z][a-zA-Z\u00c0-\u024f]+)*,\s*[A-Z]{2}|"
+    r"[A-Z][a-zA-Z\u00c0-\u024f]+(?:\s+[A-Z][a-zA-Z\u00c0-\u024f]+)*,"
+    r"\s*[A-Z][a-zA-Z\u00c0-\u024f]+"
+    r")$"
+)
+_INDEED_CO_NOISE = re.compile(r"^(.+?)\.\s+\d+\s+[^.]+?\bjobs?\s+in\s+(.+)$", re.I)
+
+
+def _split_glued_location(text: str, allow_bare_city: bool = False):
+    """Split Glassdoor glued '<Title><City>' like 'Senior Project EngineerExample City'."""
+    t = (text or "").strip()
+    if not t:
+        return "", ""
+    m = _GD_KNOWN_LOC_TAIL.match(t)
+    if m and len(m.group(1).strip()) >= 4:
+        return m.group(1).strip(), m.group(2).strip()
+    m = _GD_LOC_GLUE.match(t)
+    if m:
+        left, right = m.group(1).strip(), m.group(2).strip()
+        # Only split single-word/city-like tails when left looks like a job title or caller confirms context.
+        if (len(left) >= 8 and len(right) >= 3
+                and (allow_bare_city or re.search(r"\b(?:manager|engineer|lead|coordinator|analyst|director|specialist|architect|controller|administrator|head|officer|work|shift|supervisor|consultant|planner|developer|executive)\b", left, re.I))):
+            return left, right
+    return t, ""
+
+
+def _parse_glassdoor_glued(clean: str):
+    """Parse Glassdoor card anchors lacking a star rating or pipe separator."""
+    if not re.search(r"(?:Easy\s*Apply|\((?:Employer|Glassdoor)\s+est\.?\)|(?:\$|₹)\s*\d+[Kk]?\s*-\s*(?:\$|₹)?\s*\d+)", clean, re.I):
+        return None
+    # Split off trailing salary/estimate/Easy Apply block first.
+    body = _GD_SALARY_SPLIT.sub("", clean).strip()
+    body = _GD_EST_TAIL.sub("", body).strip(" |-•·")
+    if not body:
+        return None
+    # Pattern: "CompanyName - Location: ..." or "Company - $51 (Employer est.)"
+    if " - " in body:
+        parts = [p.strip() for p in body.split(" - ") if p.strip()]
+        if len(parts) >= 2 and re.match(r"^(?:Location:|(?:\$|₹)\d)", parts[1], re.I):
+            company = parts[0]
+            rest = re.sub(r"^Location:\s*[^)]+\)\s*", "", parts[1], flags=re.I).strip()
+            title, loc = _split_glued_location(rest)
+            return title, company, loc
+    # Pattern: "Tharu TechnologiesProject Manager IIHorn Lake, MS"
+    m_role = re.search(
+        r"^(.+?[a-z\u00c0-\u024f0-9.])("
+        r"(?:Senior|Sr\.?|Junior|Jr\.?|Principal|Lead|Staff|Associate|Assistant|Regional|Global|Technical|Deputy|Chief|Field|Balance|Project|Program|Programme|Planning|Accountant|Process|Site|Operations|Manufacturing|Engineering|Maintenance|Delivery)\b.*"
+        r")$",
+        body,
+    )
+    if m_role:
+        company = m_role.group(1).strip(" .-")
+        rest = m_role.group(2).strip()
+        title, loc = _split_glued_location(rest)
+        return title, company, loc
+    title, loc = _split_glued_location(body)
+    return title, "", loc
+
+
+def _clean_indeed_company(company: str, location: str):
+    """Strip digest noise like 'UMANG INFRASTRUCTURE. 1 project manager job in Bihar'."""
+    c = (company or "").strip()
+    loc = (location or "").strip()
+    m = _INDEED_CO_NOISE.match(c)
+    if m:
+        c = m.group(1).strip()
+        if not loc:
+            loc = m.group(2).strip()
+    return c, loc
+
+
 def _infer_meta(anchor_text: str, subject: str):
     """Extract best-effort (title, company, location) from anchor text and email subject."""
     clean = re.sub(r"\s+", " ", (anchor_text or "")).strip(" |-•·")
@@ -253,8 +344,13 @@ def _infer_meta(anchor_text: str, subject: str):
         if " | " in rest:
             title = rest.split(" | ")[0].strip()
         else:
-            title = rest
+            title, location = _split_glued_location(rest)
         return title, company, location
+
+    # Glassdoor glued cards without stars (check before generic " - " split so "$50 - $51" stays intact)
+    gd_glued = _parse_glassdoor_glued(clean)
+    if gd_glued is not None:
+        return gd_glued
 
     # Pattern like: "Role | Company | Location" or "Role - Company - Location"
     for sep in (" | ", " · ", " • "):
@@ -266,6 +362,9 @@ def _infer_meta(anchor_text: str, subject: str):
                     company = parts[1]
                 if len(parts) >= 3:
                     location = parts[2]
+                if company and not location:
+                    title, location = _split_glued_location(title)
+                company, location = _clean_indeed_company(company, location)
                 return title, company, location
 
     m_at = re.match(r"^(.+?)\s+at\s+([^,;|]+?)(?:\s+in\s+(.+))?$", clean, re.I)
@@ -275,7 +374,18 @@ def _infer_meta(anchor_text: str, subject: str):
     if " - " in clean:
         parts = [p.strip() for p in clean.split(" - ") if p.strip()]
         if len(parts) >= 2:
-            return parts[0], parts[1], parts[2] if len(parts) >= 3 else ""
+            if len(parts) >= 3:
+                t_tail, loc_tail = _split_glued_location(parts[-2], allow_bare_city=True)
+                if loc_tail:
+                    t = " - ".join(parts[:-2] + [t_tail])
+                    c, loc = _clean_indeed_company(parts[-1], loc_tail)
+                    return t, c, loc
+            t, c = parts[0], parts[1]
+            loc = parts[2] if len(parts) >= 3 else ""
+            if c and not loc:
+                t, loc = _split_glued_location(t)
+            c, loc = _clean_indeed_company(c, loc)
+            return t, c, loc
 
     if clean and not NOISE_TEXT.match(clean):
         title = clean
@@ -362,6 +472,8 @@ def extract_rows_from_messages(messages: list, today: dt.date = None) -> list:
                 company = location = ""
             if canon in cards and cards[canon][0].casefold() == title.casefold():
                 title, company, location = cards[canon]
+            if site == "gmail-alert:indeed":
+                company, location = _clean_indeed_company(company, location)
             if not title:
                 continue
             seen_urls.add(canon)
@@ -440,17 +552,25 @@ def api_messages(service, query, limit):
         yield mid, lambda mid=mid: service.get(userId="me", id=mid, format="full").execute()
 
 
+PARSER_VERSION = 2
+
+
 def import_window(items, checkpoint):
     # Keep parsed results, never raw mail. Commit each completed message so a
     # failed page can be retried without downloading the same bodies again.
-    cache = json.loads(checkpoint.read_text(encoding="utf8")) if checkpoint.exists() else {}
+    # Bump PARSER_VERSION whenever parsing logic changes so stale cached rows re-parse.
+    raw_cache = json.loads(checkpoint.read_text(encoding="utf8")) if checkpoint.exists() else {}
+    if raw_cache.get("__parser_version__") != PARSER_VERSION:
+        cache = {"__parser_version__": PARSER_VERSION}
+    else:
+        cache = raw_cache
     active, rows = {}, {}
     stats = dict(messages=0, cached=0, no_links=0, duplicates=0, sources={})
     for mid, read in items:
         key = hashlib.sha256(str(mid).encode()).hexdigest()
         if key in active:
             continue
-        if key in cache:
+        if key in cache and isinstance(cache[key], list):
             stats["cached"] += 1
         else:
             msg = read()

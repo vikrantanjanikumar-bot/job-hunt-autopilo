@@ -101,6 +101,39 @@ def register_directory(path):
     return added, browser
 
 
+def register_workday_config(path):
+    """Register priority Workday employers from ats_watch_config.json into SITES/LANDINGS."""
+    added = []
+    if not path.exists():
+        return added
+    try:
+        cfg = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return added
+    known = {(s, h, b) for s, h, b in SITES.values()}
+    for emp in cfg.get("employers", []):
+        system = emp.get("system")
+        if system not in ("workday", "oracle"):
+            continue
+        name = (emp.get("name") or "").strip()
+        host = (emp.get("host") or "").strip().lower()
+        board = (emp.get("site") or "").strip()
+        if not name or not host or not board:
+            continue
+        shape = r"[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com" if system == "workday" else r"[a-z0-9-]+(?:\.[a-z0-9]+)+\.oraclecloud\.com"
+        if not re.fullmatch(shape, host) or not re.fullmatch(r"[A-Za-z0-9_-]+", board):
+            continue
+        site = (system, host, board)
+        if site in known or name in SITES:
+            continue
+        SITES[name] = site
+        LANDINGS.setdefault(name, f"https://{host}/en-US/{board}" if system == "workday"
+                            else f"https://{host}/hcmUI/CandidateExperience/en/sites/{board}/jobs")
+        known.add(site)
+        added.append(name)
+    return added
+
+
 def cards(name, html, today):
     from bs4 import BeautifulSoup
     from urllib.parse import urljoin
@@ -233,7 +266,9 @@ def search(site, read, term, offset, facets):
         for j in data["jobPostings"]:
             suffix = j.get("externalPath") or ""
             title = j.get("title") or ""
-            if not suffix.startswith("/job/") or ".." in suffix or "?" in suffix or not title:
+            if not suffix or not title:
+                continue  # an unfinished row has no public page yet; the rest of the list is fine
+            if not suffix.startswith("/job/") or ".." in suffix or "?" in suffix:
                 raise ValueError("invalid Workday listing")
             rows.append(listing(title, j.get("locationsText") or "", suffix.rsplit("_", 1)[-1],
                                 f"{root}/en-US/{board}{suffix}"))

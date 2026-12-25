@@ -11,7 +11,14 @@ def save(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(value, ensure_ascii=False, indent=1), encoding="utf8")
-    temp.replace(path)
+    for attempt in range(5):  # OneDrive or the virus scanner can hold the file for a moment
+        try:
+            temp.replace(path)
+            break
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.3 * (attempt + 1))
 
 def company_key(value):
     words = re.findall(r"[a-z0-9]+", (value or "").casefold())
@@ -35,7 +42,7 @@ def text(value):
     s = str(value)
     return "" if s.lower() in {"nan", "nat", "none", "<na>"} else s
 
-def collect(path, today, limit=4, scrape=None, pause=time.sleep):
+def collect(path, today, limit=None, scrape=None, pause=time.sleep):
     """One company-name search per task. Preserve uncertain employer matches."""
     if scrape is None:
         from jobspy import scrape_jobs
@@ -48,7 +55,7 @@ def collect(path, today, limit=4, scrape=None, pause=time.sleep):
     # Oldest attempts first prevent a repeatedly due first company starving later tasks.
     tasks = sorted(data["tasks"].values(), key=lambda t: (t.get("attempts", 0), t["next_due"], t["company"]))
     for task in tasks:
-        if done >= limit:
+        if limit is not None and done >= limit:
             break
         if task["next_due"] > str(today) or task["board"] in stopped:
             continue
@@ -95,7 +102,7 @@ def collect(path, today, limit=4, scrape=None, pause=time.sleep):
         save(results_path, list(records.values()))
         save(path, data)
         print(json.dumps({k:task.get(k) for k in ("company","board","status","returned","error")}), flush=True)
-        if done < limit:
+        if limit is None or done < limit:
             pause(6)
     return dict(tasks_attempted=done, total_records=len(records), output=str(results_path),
                 remaining_due=sum(t["next_due"] <= str(today) and t.get("last_gap_seen", "") >= str(today - dt.timedelta(days=7))
@@ -116,10 +123,10 @@ def gaps(report, page_health):
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("queue",type=Path)
-    parser.add_argument("--max-tasks",type=int,default=4,
-                        help="Batch size, not lead cap; outstanding tasks remain saved.")
+    parser.add_argument("--max-tasks",type=int,default=None,
+                        help="Optional batch size. By default visit every due task once per run.")
     args=parser.parse_args()
-    if args.max_tasks < 1:
+    if args.max_tasks is not None and args.max_tasks < 1:
         parser.error("--max-tasks must be positive")
     day=dt.datetime.now(dt.timezone(dt.timedelta(hours=5,minutes=30))).date()
     print(json.dumps(collect(args.queue,day,args.max_tasks)))

@@ -1,6 +1,7 @@
 """Low-cost employer watch. Run after daily discovery. Outputs are private and discovery-only."""
 import csv
 import datetime as dt
+import html
 import json
 import os
 from pathlib import Path
@@ -185,7 +186,7 @@ def smart_details(rows, fetch=ats_watch.fetch_json, pause=time.sleep):
         prior = discover.in_tracker(row["company"], row["title"], tracker, row)
         if prior:
             row["tracker_check"] = prior
-            if not prior.startswith("review "):
+            if not prior.startswith(("review ", "elsewhere ")):
                 row["detail_check"] = "already tracked"
                 continue
         if paused:
@@ -207,7 +208,8 @@ def smart_details(rows, fetch=ats_watch.fetch_json, pause=time.sleep):
                 row["detail_check"] = "empty duties"
                 continue
             markup = "\n".join([body] + [(sections.get(k) or {}).get("text") or ""
-                                         for k in ("qualifications", "additionalInformation")])
+                                         for k in ("qualifications", "additionalInformation")]
+                               + rights_lines((sections.get("companyDescription") or {}).get("text")))
             text, findings = posting_guard.guard(markup, "html")
             if "review before continuing" in posting_guard.verdict(findings):
                 row["detail_check"] = "posting guard review"
@@ -220,6 +222,13 @@ def smart_details(rows, fetch=ats_watch.fetch_json, pause=time.sleep):
             row["detail_check"] = "provider refused"
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             row["detail_check"] = "unavailable: " + type(exc).__name__
+
+
+def rights_lines(markup):
+    """Work-permit lines from the company text. Some employers (Ramboll) state "no sponsorship" only there."""
+    plain = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?i)<(?:br|/p|/li|/h\d|/div)[^>]*>", "\n", markup or "")))
+    return ["<p>" + html.escape(line.strip()) + "</p>" for line in plain.split("\n")
+            if re.search(r"(?i)sponsorship|citizen|authori[sz]ed to work|right to work|work permit|\bvisas?\b|clearance", line)]
 
 
 def scan_status(result):
@@ -255,8 +264,9 @@ def portal_candidates(folder, today, since, names, cfg, seen, inventory):
             or re.search(r"\b(?:india|bangalore|bengaluru|mumbai|hyderabad|pune|chennai|ahmedabad|dubai|abu dhabi|riyadh|doha|muscat)\b", location)
         )
 
-    # Keep a seven-day overlap for late indexing and intermittent outages.
-    start = min(since, today - dt.timedelta(days=7))
+    # Thirty days: an opening that is still listed counts even if this employer was added, or
+    # failed, after it was posted. URLs already handed over stay out through `seen`.
+    start = min(since, today - dt.timedelta(days=30))
     data = portal_search.scan(folder, today, start, eligible, names)
     tracker = discover.load_tracker()
     jobs, health = {}, {}
@@ -276,7 +286,7 @@ def portal_candidates(folder, today, since, names, cfg, seen, inventory):
             match = discover.in_tracker(company, job["title"], tracker, job)
             if match:
                 job["tracker_check"] = match
-                if not match.startswith("review "):
+                if not match.startswith(("review ", "elsewhere ")):
                     continue
             jobs[job["url"]] = job
     return jobs, health
@@ -413,7 +423,8 @@ def main(expand=False):
     import portal_search
     # Every directory employer on a supported platform is read by that platform's standard reader.
     directory_names, browser_only = portal_search.register_directory(OUT / "careers_directory.csv")
-    portal_names = list(dict.fromkeys(names + directory_names))
+    workday_names = portal_search.register_workday_config(HERE / "ats_watch_config.json")
+    portal_names = list(dict.fromkeys(names + directory_names + workday_names))
     portal_jobs, portals = portal_candidates(REPORTS, today, since, portal_names, cfg, state.get("seen", {}), inventory)
     jobs.update(portal_jobs)
     for company, status in portals.items():
@@ -422,7 +433,7 @@ def main(expand=False):
     existing = {issuer_watch.key(company) for company, status in portals.items() if status["terms"]}
     existing |= {issuer_watch.key(r["employer"]) for r in targets if feed(r) or page_host(r)}
     notes, issuer_stats = issuer_watch.monitor(OUT, REPORTS, today, existing)
-    with (REPORTS / f"coverage_{today}.csv").open("w", newline="", encoding="utf-8-sig") as f:
+    with (REPORTS / f"coverage_{today}.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(["employer", "source type", "direct scan", "recent input mentions", "careers_url", "issuer page check"])
         for row in targets:
